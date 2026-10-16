@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createFakeBackend, callsTo } from "../test/fakeBackend.js";
@@ -111,6 +111,47 @@ describe("Participaciones desde el video", () => {
     });
     renderApp("/videos/1");
     expect(await screen.findByText(/Se muestran 1 de 350/)).toBeInTheDocument();
+    expect(screen.getByText(/escribe en «Buscar invitado»/)).toBeInTheDocument();
+  });
+
+  it("buscar por texto pide al servidor solo los invitados que coinciden", async () => {
+    const { fetchMock } = setup();
+    const user = userEvent.setup();
+    renderApp("/videos/2");
+    await screen.findByText(/aún no tiene invitados vinculados/);
+    expect(await form().findByRole("option", { name: "Luis Pérez" })).toBeInTheDocument();
+
+    await user.type(form().getByLabelText("Buscar invitado"), "luis");
+    await waitFor(() => expect(form().queryByRole("option", { name: "Ana López" })).not.toBeInTheDocument());
+    expect(form().getByRole("option", { name: "Luis Pérez" })).toBeInTheDocument();
+    const last = callsTo(fetchMock, "GET", "/guests?").at(-1)[0];
+    expect(new URLSearchParams(last.split("?")[1]).get("q")).toBe("luis");
+  });
+
+  it("al buscar se conserva el invitado ya elegido y se avisa si nada coincide", async () => {
+    setup();
+    const user = userEvent.setup();
+    renderApp("/videos/2");
+    await screen.findByRole("form", { name: "Nueva participación" });
+    await form().findByRole("option", { name: "Luis Pérez" });
+    await user.selectOptions(form().getByLabelText("Invitado"), "2");
+
+    await user.type(form().getByLabelText("Buscar invitado"), "zzz");
+    expect(await form().findByText("Ningún invitado coincide con la búsqueda.")).toBeInTheDocument();
+    expect(form().getByLabelText("Invitado")).toHaveValue("2");
+    expect(form().getByRole("option", { name: "Luis Pérez" })).toBeInTheDocument();
+  });
+
+  it("desde el invitado se busca el video por título o ID de YouTube", async () => {
+    setup();
+    const user = userEvent.setup();
+    renderApp("/guests/2");
+    await screen.findByRole("form", { name: "Nueva participación" });
+    await form().findByRole("option", { name: "Evento en Coyoacán" });
+
+    await user.type(form().getByLabelText("Buscar video"), "yt1");
+    await waitFor(() => expect(form().queryByRole("option", { name: "Evento en Coyoacán" })).not.toBeInTheDocument());
+    expect(form().getByRole("option", { name: "Entrevista con Ana" })).toBeInTheDocument();
   });
 
   it("editar las notas envía PATCH y se puede dejar vacío (null)", async () => {

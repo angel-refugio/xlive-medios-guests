@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client.js";
+import { useRemoteOptions } from "../hooks/useRemoteOptions.js";
 
-const OPTIONS_LIMIT = 200;
+const videoOption = (v) => ({ id: v.id, label: v.title });
+const guestOption = (g) => ({ id: g.id, label: g.full_name });
 
 // Participaciones (invitado ↔ video). Se usa desde dos lados:
 //  - mode="guest": en el detalle de un invitado (a qué videos fue) → se elige un video para agregar.
@@ -15,7 +17,6 @@ export default function Participations({ mode, id }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [options, setOptions] = useState({ list: [], total: 0 });
   const [selected, setSelected] = useState("");
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState("");
@@ -47,24 +48,15 @@ export default function Participations({ mode, id }) {
     load();
   }, [load]);
 
-  // Opciones para agregar: los primeros 200 (la búsqueda por texto llega en la Fase 4).
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get(isGuestMode ? "/videos" : "/guests", { page_size: OPTIONS_LIMIT })
-      .then((page) => {
-        if (cancelled) return;
-        const list = page.items.map((i) => ({ id: i.id, label: isGuestMode ? i.title : i.full_name }));
-        setOptions({ list, total: page.total });
-      })
-      .catch((err) => console.error("[components.Participations.options] No se pudo cargar la lista:", err));
-    return () => {
-      cancelled = true;
-    };
-  }, [isGuestMode]);
+  // Opciones para agregar: las primeras 200; al escribir se buscan por texto en el servidor.
+  const options = useRemoteOptions(
+    isGuestMode ? "/videos" : "/guests",
+    isGuestMode ? videoOption : guestOption,
+    selected
+  );
 
   const linked = new Set(items.map((p) => target(p).key));
-  const available = options.list.filter((o) => !linked.has(o.id));
+  const available = options.options.filter((o) => !linked.has(o.id));
 
   async function onAdd(event) {
     event.preventDefault();
@@ -208,6 +200,15 @@ export default function Participations({ mode, id }) {
       <h3>Agregar {isGuestMode ? "a un video" : "un invitado"}</h3>
       <form aria-label="Nueva participación" onSubmit={onAdd} className="form-grid">
         <label>
+          {`Buscar ${noun}`}
+          <input
+            type="search"
+            value={options.query}
+            onChange={(e) => options.setQuery(e.target.value)}
+            placeholder={isGuestMode ? "Título o ID de YouTube" : "Nombre del invitado"}
+          />
+        </label>
+        <label>
           {isGuestMode ? "Video" : "Invitado"}
           <select value={selected} onChange={(e) => setSelected(e.target.value)}>
             <option value="">— Elige un {noun} —</option>
@@ -218,10 +219,13 @@ export default function Participations({ mode, id }) {
             ))}
           </select>
         </label>
-        {options.total > options.list.length && (
+        {options.total > options.shown && (
           <p className="muted">
-            Se muestran {options.list.length} de {options.total}; la búsqueda por texto llegará en la Fase 4.
+            Se muestran {options.shown} de {options.total}; escribe en «Buscar {noun}» para acotar.
           </p>
+        )}
+        {options.query.trim() && !options.loading && options.shown === 0 && (
+          <p className="muted">Ningún {noun} coincide con la búsqueda.</p>
         )}
         <label>
           Notas

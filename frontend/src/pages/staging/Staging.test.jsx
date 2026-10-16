@@ -783,6 +783,32 @@ describe("Cola de contactos candidatos", () => {
     expect(db.contacts[0].source).toBe("video_description");
   });
 
+  it("el invitado se busca por texto y el elegido se conserva al buscar", async () => {
+    const { fetchMock } = createFakeBackend({
+      videos: [video1],
+      contactCandidates: [contactCandidate1],
+      guests: [
+        { id: 5, full_name: "Karimm Kury", categories: [], borough: null },
+        { id: 6, full_name: "Luis Pérez", categories: [], borough: null },
+      ],
+      pageSize: 50,
+    });
+    const user = userEvent.setup();
+    renderApp("/staging/contact-candidates");
+    await user.click(await screen.findByRole("button", { name: "Revisar" }));
+    await screen.findByRole("option", { name: "Luis Pérez" });
+    await user.selectOptions(screen.getByLabelText("Invitado"), "Karimm Kury");
+
+    await user.type(screen.getByLabelText("Buscar invitado"), "luis");
+    await waitFor(() => expect(screen.queryByRole("option", { name: "Karimm Kury" })).toBeInTheDocument());
+    await waitFor(() => {
+      const last = callsTo(fetchMock, "GET", "/guests?").at(-1)[0];
+      expect(new URLSearchParams(last.split("?")[1]).get("q")).toBe("luis");
+    });
+    expect(screen.getByLabelText("Invitado")).toHaveValue("5"); // sigue elegido aunque no coincida
+    expect(screen.getByRole("option", { name: "Luis Pérez" })).toBeInTheDocument();
+  });
+
   it("muestra relación, motivo y evidencia, y propone la relación de la IA al aceptar", async () => {
     const { fetchMock } = createFakeBackend({
       videos: [video1],

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import Pager from "../../components/Pager.jsx";
 import { useCatalog } from "../../hooks/useCatalog.js";
+import { useRemoteOptions } from "../../hooks/useRemoteOptions.js";
 import { CANDIDATE_STATUS_LABELS, EXTRACTION_METHOD_LABELS, confidencePercent, matchRelationshipId } from "./labels.js";
 
 // Cola de contactos candidatos. El invitado al que se atribuyen siempre lo elige quien revisa.
@@ -14,7 +15,6 @@ export default function ContactCandidateQueue() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState(null);
-  const [guests, setGuests] = useState([]);
   const contactTypes = useCatalog("contact-types");
   const relationships = useCatalog("contact-relationships");
 
@@ -35,14 +35,6 @@ export default function ContactCandidateQueue() {
   useEffect(() => {
     load();
   }, [load]);
-
-  // Para elegir a quién se le atribuye el contacto al aceptar.
-  useEffect(() => {
-    api
-      .get("/guests", { page_size: 200 })
-      .then((result) => setGuests(result.items))
-      .catch((err) => console.error("[pages.staging.ContactCandidateQueue] No se pudo cargar la lista de invitados:", err));
-  }, []);
 
   const update = (next) => {
     const merged = { page: String(page), status, doubtful: onlyDoubtful, ...next };
@@ -130,7 +122,6 @@ export default function ContactCandidateQueue() {
             {expandedId === candidate.id && (
               <ContactCandidateReview
                 candidate={candidate}
-                guests={guests}
                 contactTypes={contactTypes.items}
                 relationships={relationships.items}
                 onDone={afterReview}
@@ -148,9 +139,13 @@ export default function ContactCandidateQueue() {
   );
 }
 
-function ContactCandidateReview({ candidate, guests, contactTypes, relationships, onDone, onCancel }) {
+const guestOption = (g) => ({ id: g.id, label: g.full_name });
+
+function ContactCandidateReview({ candidate, contactTypes, relationships, onDone, onCancel }) {
   const base = `/staging/contact-candidates/${candidate.id}`;
   const [guestId, setGuestId] = useState("");
+  // A quién se le atribuye el contacto: los primeros 200 invitados, o los que coinciden con lo escrito.
+  const guests = useRemoteOptions("/guests", guestOption, guestId);
   const [contactTypeId, setContactTypeId] = useState("");
   // La relación solo se preselecciona con lo que propuso la IA; quien revisa la confirma o cambia.
   const [relationshipId, setRelationshipId] = useState(() => matchRelationshipId(relationships, candidate.relationship_name));
@@ -205,16 +200,31 @@ function ContactCandidateReview({ candidate, guests, contactTypes, relationships
   return (
     <form onSubmit={accept} className="candidate-review form-grid" aria-label={`Revisar contacto ${candidate.value}`}>
       <label>
+        Buscar invitado
+        <input
+          type="search"
+          value={guests.query}
+          onChange={(e) => guests.setQuery(e.target.value)}
+          placeholder="Nombre del invitado"
+        />
+      </label>
+      <label>
         Invitado
         <select value={guestId} onChange={(e) => setGuestId(e.target.value)}>
           <option value="">— Elige un invitado —</option>
-          {guests.map((g) => (
+          {guests.options.map((g) => (
             <option key={g.id} value={g.id}>
-              {g.full_name}
+              {g.label}
             </option>
           ))}
         </select>
       </label>
+      {guests.total > guests.shown && (
+        <p className="muted">{`Se muestran ${guests.shown} de ${guests.total}; escribe en «Buscar invitado» para acotar.`}</p>
+      )}
+      {guests.query.trim() && !guests.loading && guests.shown === 0 && (
+        <p className="muted">Ningún invitado coincide con la búsqueda.</p>
+      )}
       <label>
         Tipo de contacto
         <select value={contactTypeId} onChange={(e) => setContactTypeId(e.target.value)}>

@@ -270,6 +270,24 @@ describe("Formulario de video", () => {
     expect(within(select).queryByRole("option", { name: "Entrevista con Ana" })).not.toBeInTheDocument();
   });
 
+  it("'Parte de otro video' se busca por texto en el servidor", async () => {
+    const { fetchMock } = createFakeBackend({ videos: [v1, v2], pageSize: 50 });
+    const user = userEvent.setup();
+    renderApp("/videos/new");
+    const select = await screen.findByLabelText("Parte de otro video");
+    await within(select).findByRole("option", { name: "Evento en Coyoacán" });
+
+    await user.type(screen.getByLabelText("Buscar el video del que es parte"), "evento");
+    await waitFor(() => expect(within(select).queryByRole("option", { name: "Entrevista con Ana" })).not.toBeInTheDocument());
+    expect(within(select).getByRole("option", { name: "Evento en Coyoacán" })).toBeInTheDocument();
+    const last = callsTo(fetchMock, "GET", "/videos?").at(-1)[0];
+    expect(new URLSearchParams(last.split("?")[1]).get("q")).toBe("evento");
+
+    await user.clear(screen.getByLabelText("Buscar el video del que es parte"));
+    await user.type(screen.getByLabelText("Buscar el video del que es parte"), "zzz");
+    expect(await screen.findByText("Ningún video coincide con la búsqueda.")).toBeInTheDocument();
+  });
+
   it("editar un video inexistente muestra el error", async () => {
     silenceErrors();
     createFakeBackend();

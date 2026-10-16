@@ -25,9 +25,10 @@ def list_videos(
     page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     source: VideoSource | None = None,
     guest_status: GuestStatus | None = None,
+    q: str | None = Query(None, max_length=200),
     db: Session = Depends(get_db),
 ):
-    items, total = service.list_videos(db, page, page_size, source, guest_status)
+    items, total = service.list_videos(db, page, page_size, source, guest_status, q)
     return VideoPage(items=items, total=total, page=page, page_size=page_size)
 
 

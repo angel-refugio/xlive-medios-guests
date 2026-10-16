@@ -163,7 +163,10 @@ export function createFakeBackend({
 
     // ---- Invitados ----
     if (pathname === "/guests") {
-      if (method === "GET") return fakeResponse(200, pageOf(db.guests, params));
+      if (method === "GET") {
+        const q = (params.get("q") || "").toLowerCase();
+        return fakeResponse(200, pageOf(db.guests.filter((g) => g.full_name.toLowerCase().includes(q)), params));
+      }
       if (method === "POST") {
         const guest = guestFromPayload(body, db.nextId++);
         db.guests.push(guest);
@@ -229,6 +232,8 @@ export function createFakeBackend({
         const source = params.get("source");
         const guestStatus = params.get("guest_status");
         let list = db.videos;
+        const q = (params.get("q") || "").toLowerCase();
+        if (q) list = list.filter((v) => v.title.toLowerCase().includes(q) || v.youtube_video_id.toLowerCase().includes(q));
         if (source) list = list.filter((v) => v.source === source);
         if (guestStatus) list = list.filter((v) => v.guest_status === guestStatus);
         return fakeResponse(200, pageOf(list, params));

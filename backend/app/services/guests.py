@@ -68,12 +68,20 @@ def _resolve_categories(
     return list(resolved.values())
 
 
-def list_guests(db: Session, page: int = 1, page_size: int = DEFAULT_PAGE_SIZE) -> tuple[list[Guest], int]:
+def list_guests(
+    db: Session, page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, q: str | None = None
+) -> tuple[list[Guest], int]:
+    """Invitados paginados. `q` (opcional) filtra por nombre sin importar acentos ni mayúsculas:
+    sirve para buscar al elegir un invitado en los selectores."""
     page = max(page, 1)
     page_size = min(max(page_size, 1), MAX_PAGE_SIZE)
-    total = db.execute(select(func.count(Guest.id))).scalar_one()
+    filters = []
+    if q and q.strip():
+        filters.append(Guest.normalized_name.contains(normalize_name(q), autoescape=True))
+    total = db.execute(select(func.count(Guest.id)).where(*filters)).scalar_one()
     stmt = (
         select(Guest)
+        .where(*filters)
         .options(selectinload(Guest.categories), selectinload(Guest.borough))
         .order_by(func.lower(Guest.full_name), Guest.id)
         .limit(page_size)

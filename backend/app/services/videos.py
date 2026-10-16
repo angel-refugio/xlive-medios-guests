@@ -1,7 +1,7 @@
 """Lógica de videos cargados a mano: CRUD con referencias a catálogos y filtro por origen."""
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalogs import Borough, Program, VideoType
@@ -58,11 +58,19 @@ def _ensure_unique_youtube_id(db: Session, youtube_id: str, exclude_id: int | No
 
 def list_videos(
     db: Session, page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, source: str | None = None,
-    guest_status: str | None = None,
+    guest_status: str | None = None, q: str | None = None,
 ) -> tuple[list[Video], int]:
+    """Videos paginados. `q` (opcional) busca en el título (sin importar mayúsculas) o en el ID de
+    YouTube: sirve para buscar al elegir un video en los selectores."""
     page = max(page, 1)
     page_size = min(max(page_size, 1), MAX_PAGE_SIZE)
     filters = []
+    if q and q.strip():
+        text = q.strip()
+        filters.append(or_(
+            func.lower(Video.title).contains(text.casefold(), autoescape=True),
+            Video.youtube_video_id.contains(text, autoescape=True),
+        ))
     if source:
         filters.append(Video.source == source)
     if guest_status:

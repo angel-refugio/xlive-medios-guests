@@ -14,9 +14,10 @@ router = APIRouter(prefix="/guests", tags=["guests"], dependencies=[Depends(requ
 def list_guests(
     page: int = Query(1, ge=1),
     page_size: int = Query(service.DEFAULT_PAGE_SIZE, ge=1, le=service.MAX_PAGE_SIZE),
+    q: str | None = Query(None, max_length=200),
     db: Session = Depends(get_db),
 ):
-    items, total = service.list_guests(db, page, page_size)
+    items, total = service.list_guests(db, page, page_size, q)
     return GuestPage(items=items, total=total, page=page, page_size=page_size)
 
 

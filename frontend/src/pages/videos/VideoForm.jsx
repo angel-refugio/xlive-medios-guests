@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import { useCatalog } from "../../hooks/useCatalog.js";
+import { useRemoteOptions } from "../../hooks/useRemoteOptions.js";
 import { GUEST_STATUS_LABELS, dateOnly } from "./labels.js";
 
 const EMPTY = {
@@ -24,6 +25,8 @@ const withCurrent = (items, current) =>
   current && !items.some((i) => i.id === current.id) ? [...items, current] : items;
 
 // Crear (/videos/new) y editar (/videos/:id/edit). Obligatorios: ID de YouTube y título.
+const videoOption = (v) => ({ id: v.id, label: v.title });
+
 export default function VideoForm() {
   const { id } = useParams();
   const isEdit = Boolean(id);
@@ -34,7 +37,6 @@ export default function VideoForm() {
 
   const [form, setForm] = useState(EMPTY);
   const [original, setOriginal] = useState(null); // video cargado al editar
-  const [videoOptions, setVideoOptions] = useState([]); // para "parte de otro video"
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -73,19 +75,8 @@ export default function VideoForm() {
     };
   }, [id, isEdit]);
 
-  // Opciones para "parte de otro video" (los primeros 200; la búsqueda llega en la Fase 4).
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .get("/videos", { page_size: 200 })
-      .then((page) => {
-        if (!cancelled) setVideoOptions(page.items);
-      })
-      .catch((err) => console.error("[pages.VideoForm.videoOptions] No se pudo cargar la lista:", err));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  // Opciones para "parte de otro video": los primeros 200 o los que coinciden con lo escrito.
+  const videoOptions = useRemoteOptions("/videos", videoOption, form.part_of_video_id);
 
   const setField = (name) => (e) => setForm((prev) => ({ ...prev, [name]: e.target.value }));
 
@@ -135,7 +126,7 @@ export default function VideoForm() {
       </p>
     );
 
-  const partOfOptions = videoOptions.filter((v) => String(v.id) !== String(id));
+  const partOfOptions = videoOptions.options.filter((v) => String(v.id) !== String(id));
   const currentPartOf = form.part_of_video_id;
   const partOfMissing = currentPartOf && !partOfOptions.some((v) => String(v.id) === currentPartOf);
 
@@ -204,17 +195,32 @@ export default function VideoForm() {
           </select>
         </label>
         <label>
+          Buscar el video del que es parte
+          <input
+            type="search"
+            value={videoOptions.query}
+            onChange={(e) => videoOptions.setQuery(e.target.value)}
+            placeholder="Título o ID de YouTube"
+          />
+        </label>
+        <label>
           Parte de otro video
           <select value={form.part_of_video_id} onChange={setField("part_of_video_id")}>
             <option value="">— Ninguno —</option>
             {partOfMissing && <option value={currentPartOf}>Video #{currentPartOf}</option>}
             {partOfOptions.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.title}
+                {v.label}
               </option>
             ))}
           </select>
         </label>
+        {videoOptions.total > videoOptions.shown && (
+          <p className="muted">{`Se muestran ${videoOptions.shown} de ${videoOptions.total}; escribe para acotar.`}</p>
+        )}
+        {videoOptions.query.trim() && !videoOptions.loading && videoOptions.shown === 0 && (
+          <p className="muted">Ningún video coincide con la búsqueda.</p>
+        )}
         <label>
           Estado de invitados
           <select value={form.guest_status} onChange={setField("guest_status")}>

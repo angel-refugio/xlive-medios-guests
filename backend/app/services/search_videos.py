@@ -24,9 +24,9 @@ from app.models.participation import Participation
 from app.models.video import Video
 from app.services.catalogs import normalize_name
 from app.services.search import (
-    DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SCOPES, SearchInputError, _title_has, _video_conditions,
+    DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SCOPES, SearchInputError, _not_copy_clause, _title_has,
+    _video_conditions,
 )
-from app.services.staging_review import duplicate_copy_clause
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ def search_videos(
     key = normalize_name(text) if text else ""
 
     filters = [
-        ~duplicate_copy_clause(),
+        _not_copy_clause(db),
         *_video_conditions(program_ids, video_type_ids, event_borough_ids, None, published_from, published_to),
         _slots_clause(scope, text, key, category_ids, has_contacts, contact_type_ids),
     ]

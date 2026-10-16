@@ -28,7 +28,9 @@ class Guest(Base):
     full_name: Mapped[str] = mapped_column(String(255))
     # Se llena solo al asignar `full_name` (ver `_sync_normalized_name`): base de la búsqueda sin
     # acentos ni mayúsculas, que funciona igual en PostgreSQL y SQLite.
-    normalized_name: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    normalized_name: Mapped[str] = mapped_column(
+        String(255), default="", server_default="", index=True
+    )
     organization: Mapped[str | None] = mapped_column(String(255))
     role: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(Text)

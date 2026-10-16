@@ -48,7 +48,7 @@ class Video(Base):
     # published_at cercano); nunca se fusiona ni descarta solo, un humano lo confirma o
     # limpia el campo desde la app.
     possible_duplicate_of_video_id: Mapped[int | None] = mapped_column(
-        ForeignKey("videos.id", ondelete="SET NULL")
+        ForeignKey("videos.id", ondelete="SET NULL"), index=True
     )
     # Cuándo lo procesó por última vez el orquestador (reglas + LLM); null = todavía no.
     # Permite que una corrida omita lo ya procesado sin duplicar candidatos (idempotencia).

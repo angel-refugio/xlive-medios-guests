@@ -11,7 +11,7 @@ class Participation(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     guest_id: Mapped[int] = mapped_column(ForeignKey("guests.id", ondelete="CASCADE"))
-    video_id: Mapped[int] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"))
+    video_id: Mapped[int] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"), index=True)
     notes: Mapped[str | None] = mapped_column(Text)
 
     guest: Mapped["Guest"] = relationship(back_populates="participations")  # noqa: F821

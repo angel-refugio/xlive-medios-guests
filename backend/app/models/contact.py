@@ -42,7 +42,9 @@ class Contact(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Null = contacto sin asignar (p. ej. su invitado candidato se rechazó); puede reasignarse.
-    guest_id: Mapped[int | None] = mapped_column(ForeignKey("guests.id", ondelete="CASCADE"))
+    guest_id: Mapped[int | None] = mapped_column(
+        ForeignKey("guests.id", ondelete="CASCADE"), index=True
+    )
     contact_type_id: Mapped[int] = mapped_column(
         ForeignKey("contact_types.id", ondelete="RESTRICT")
     )

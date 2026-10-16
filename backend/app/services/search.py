@@ -78,13 +78,23 @@ def _title_has(text: str):
     return func.lower(Video.title).contains(text.casefold(), autoescape=True)
 
 
-def _pending_candidate_of_guest(*conditions):
+def _not_copy_clause(db: Session):
+    """Condición "el video no es copia de un duplicado".
+
+    Las copias se buscan UNA vez por consulta y se excluyen por id: evaluar `duplicate_copy_clause`
+    para cada fila de un EXISTS anidado hace la búsqueda lenta con miles de videos.
+    """
+    copy_ids = list(db.execute(select(Video.id).where(duplicate_copy_clause())).scalars())
+    return Video.id.not_in(copy_ids)
+
+
+def _pending_candidate_of_guest(not_copy, *conditions):
     """Existe un candidato pendiente con el nombre del invitado, en un video que no es copia."""
     return exists().where(
         StagingGuestCandidate.normalized_name == Guest.normalized_name,
         StagingGuestCandidate.status == "pending",
         StagingGuestCandidate.video_id == Video.id,
-        ~duplicate_copy_clause(),
+        not_copy,
         *conditions,
     )
 
@@ -134,8 +144,9 @@ def search_guests(
     key = normalize_name(text) if text else ""
     with_candidates = scope != "reviewed"
 
+    not_copy = _not_copy_clause(db)
     guest_filters = _guest_filters(
-        scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
+        not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
         contact_type_ids, video_conds,
     )
     guest_keys = select(
@@ -150,7 +161,7 @@ def search_guests(
     if candidates_apply:
         cand_filters = [
             StagingGuestCandidate.status == "pending",
-            ~duplicate_copy_clause(),
+            not_copy,
             ~exists().where(Guest.normalized_name == StagingGuestCandidate.normalized_name),
             *video_conds,
         ]
@@ -178,11 +189,11 @@ def search_guests(
         .order_by(keys.c.sort_key, keys.c.guest_id)
         .limit(page_size).offset((page - 1) * page_size)
     ).all()
-    return _build_results(db, page_rows, scope, video_conds), total
+    return _build_results(db, page_rows, scope, video_conds, not_copy), total
 
 
 def _guest_filters(
-    scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
+    not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
     contact_type_ids, video_conds,
 ) -> list:
     """Condiciones sobre `guests` para el alcance dado."""
@@ -192,11 +203,11 @@ def _guest_filters(
             Participation.guest_id == Guest.id,
             Participation.video_id == Video.id,
             _title_has(text),
-            ~duplicate_copy_clause(),
+            not_copy,
         )
         matches = [Guest.normalized_name.contains(key, autoescape=True), real_title]
         if scope != "reviewed":
-            matches.append(_pending_candidate_of_guest(_title_has(text)))
+            matches.append(_pending_candidate_of_guest(not_copy, _title_has(text)))
         filters.append(or_(*matches))
 
     if category_ids:
@@ -214,16 +225,16 @@ def _guest_filters(
     real = exists().where(
         Participation.guest_id == Guest.id,
         Participation.video_id == Video.id,
-        ~duplicate_copy_clause(),
+        not_copy,
         *video_conds,
     )
     if scope == "reviewed":
         if video_conds:
             filters.append(real)
     elif scope == "unreviewed":
-        filters.append(_pending_candidate_of_guest(*video_conds))
+        filters.append(_pending_candidate_of_guest(not_copy, *video_conds))
     elif video_conds:  # both
-        filters.append(or_(real, _pending_candidate_of_guest(*video_conds)))
+        filters.append(or_(real, _pending_candidate_of_guest(not_copy, *video_conds)))
 
     live_contact = Contact.status != "rejected"
     if has_contacts is True:
@@ -258,7 +269,9 @@ def _newest_first(items: list[dict]) -> list[dict]:
     return dated + [p for p in by_id if p["published_at"] is None]
 
 
-def _build_results(db: Session, page_rows: list, scope: str, video_conds: list) -> list[dict]:
+def _build_results(
+    db: Session, page_rows: list, scope: str, video_conds: list, not_copy
+) -> list[dict]:
     """Arma cada resultado de la página: invitados registrados y candidatos sin registrar."""
     guest_ids = [gid for _key, gid in page_rows if gid is not None]
     guests = {
@@ -270,7 +283,7 @@ def _build_results(db: Session, page_rows: list, scope: str, video_conds: list) 
         for guest_id, video in db.execute(
             select(Participation.guest_id, Video)
             .join(Video, Video.id == Participation.video_id)
-            .where(Participation.guest_id.in_(guest_ids), ~duplicate_copy_clause(), *video_conds)
+            .where(Participation.guest_id.in_(guest_ids), not_copy, *video_conds)
         ):
             participations[guest_id].append(_participation(video, reviewed=True))
 
@@ -293,7 +306,7 @@ def _build_results(db: Session, page_rows: list, scope: str, video_conds: list) 
             .where(
                 StagingGuestCandidate.normalized_name.in_(wanted),
                 StagingGuestCandidate.status == "pending",
-                ~duplicate_copy_clause(),
+                not_copy,
                 *video_conds,
             )
             .order_by(StagingGuestCandidate.adjusted_confidence.desc(), StagingGuestCandidate.id)

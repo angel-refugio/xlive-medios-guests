@@ -75,7 +75,7 @@ class StagingGuestCandidate(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    video_id: Mapped[int] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"))
+    video_id: Mapped[int] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"), index=True)
     # Se conserva aunque se borre el historial de la corrida (ver IngestionRun.errors, que sí
     # se borra en cascada): el candidato pendiente de revisión no debe perderse por eso.
     ingestion_run_id: Mapped[int | None] = mapped_column(
@@ -84,7 +84,9 @@ class StagingGuestCandidate(Base):
 
     extracted_name: Mapped[str] = mapped_column(String(255))
     # Se llena solo al asignar `extracted_name`; permite buscar y agrupar sin acentos ni mayúsculas.
-    normalized_name: Mapped[str] = mapped_column(String(255), default="", server_default="")
+    normalized_name: Mapped[str] = mapped_column(
+        String(255), default="", server_default="", index=True
+    )
     # Señales objetivas usadas para el ajuste de confianza (regla del pipeline).
     found_in_title: Mapped[bool]
     found_in_description: Mapped[bool]

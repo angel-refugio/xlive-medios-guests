@@ -16,6 +16,7 @@ export function createFakeBackend({
   // (body) => resultado para simular distintos conteos/errores según el batch_size pedido.
   // Por defecto: corrida exitosa que "proceso" todo el lote pedido, sin errores.
   ingestionRun,
+  searchGuests = [], // resultados fijos de GET /search/guests (ver SEARCH_GUEST_DEFAULTS en Search.test)
   pageSize = 2,
   onRequest,
 } = {}) {
@@ -23,6 +24,7 @@ export function createFakeBackend({
   // que las constantes del archivo de pruebas, una prueba contaminaría a las siguientes.
   const db = {
     guests: structuredClone(guests),
+    searchGuests: structuredClone(searchGuests),
     contacts: structuredClone(contacts),
     videos: structuredClone(videos),
     participations: structuredClone(participations),
@@ -146,6 +148,11 @@ export function createFakeBackend({
       const item = { id: db.nextId++, name: body.name, is_active: true };
       db.catalogs["contact-types"].push(item);
       return fakeResponse(201, item);
+    }
+
+    // ---- Buscador (Fase 4): resultados fijos; las pruebas revisan los parámetros enviados ----
+    if (pathname === "/search/guests" && method === "GET") {
+      return fakeResponse(200, pageOf(db.searchGuests, params));
     }
 
     // ---- Invitados ----

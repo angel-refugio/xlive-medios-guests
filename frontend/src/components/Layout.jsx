@@ -3,6 +3,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 
 const LINKS = [
   { to: "/", label: "Inicio", end: true },
+  { to: "/search", label: "Buscar" },
   { to: "/catalogs", label: "Catálogos" },
   { to: "/guests", label: "Invitados" },
   { to: "/videos", label: "Videos" },

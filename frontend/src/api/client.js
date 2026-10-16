@@ -59,7 +59,11 @@ export function messageFromDetail(detail, status) {
 function buildUrl(path, params) {
   const query = new URLSearchParams();
   Object.entries(params || {}).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== "") query.append(key, String(value));
+    // Una lista se envía repetida (?ids=1&ids=2), como espera FastAPI.
+    const values = Array.isArray(value) ? value : [value];
+    values.forEach((v) => {
+      if (v !== undefined && v !== null && v !== "") query.append(key, String(v));
+    });
   });
   const qs = query.toString();
   return `${BASE_URL}${path}${qs ? `?${qs}` : ""}`;

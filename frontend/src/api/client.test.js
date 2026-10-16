@@ -30,6 +30,12 @@ describe("messageFromDetail", () => {
 });
 
 describe("request", () => {
+  it("envía las listas repetidas y omite los valores vacíos", async () => {
+    const fetchMock = mockFetch(() => fakeResponse(200, {}));
+    await request("/search/guests", { params: { ids: [1, 2], q: "", page: 3, none: null, empty: [] } });
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/search/guests?ids=1&ids=2&page=3");
+  });
+
   it("envía el token en Authorization cuando existe", async () => {
     setToken("abc");
     const fetchMock = mockFetch(() => fakeResponse(200, { ok: true }));

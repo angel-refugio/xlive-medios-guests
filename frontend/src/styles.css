@@ -737,3 +737,268 @@ button.quick {
   color: var(--accent);
   background: var(--surface);
 }
+
+/* Buscador (Fase 4): filtros fijos a la izquierda en pantallas grandes; panel en celular */
+.only-mobile {
+  display: none;
+}
+
+.search-page .page-head {
+  margin-bottom: 0.75rem;
+}
+
+.scope-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.scope-buttons button[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.scope-note {
+  margin: 0 0 0.75rem;
+}
+
+.search-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+/* Siempre dentro de la pantalla: se queda fijo y, si no cabe, tiene su propio scroll. */
+.search-filters {
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  border-radius: 10px;
+}
+
+.search-filters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.search-filters-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.filter-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.filter-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.filter-group legend {
+  padding: 0 0.3rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.filter-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 11rem;
+  overflow-y: auto;
+}
+
+.filter-note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  border-radius: 10px;
+}
+
+.result-card.unreviewed {
+  border-style: dashed;
+  border-top-style: dashed;
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.result-head h3,
+.result-card h4 {
+  margin: 0;
+}
+
+.result-card h4 {
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  border: 1px solid var(--primary);
+  color: var(--accent);
+}
+
+.badge-unreviewed {
+  margin-left: 0.5rem;
+  border-style: dashed;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.result-head .badge-unreviewed {
+  margin-left: 0;
+}
+
+.result-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  margin: 0;
+}
+
+.result-facts dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.result-facts dd {
+  margin: 0;
+}
+
+.result-contacts {
+  margin: 0;
+  color: var(--muted);
+}
+
+.result-participations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.result-participations li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.result-participations li.unreviewed {
+  border: 1px dashed var(--warn);
+}
+
+/* Tablet y celular: una columna; los filtros salen en un panel que se abre con el botón */
+@media (max-width: 860px) {
+  .only-mobile {
+    display: inline-block;
+  }
+
+  .search-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search-filters {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    max-height: none;
+    border-radius: 0;
+    border-width: 0;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+
+  .search-filters.open {
+    transform: none;
+    visibility: visible;
+  }
+}
+
+/* Toda la app: que la barra, el contenido y las tablas se adapten a pantallas chicas */
+@media (max-width: 760px) {
+  .table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.6rem 1rem;
+  }
+
+  .topbar nav {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  .content {
+    padding: 1rem;
+  }
+
+  .pager {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}

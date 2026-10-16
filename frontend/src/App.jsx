@@ -7,6 +7,7 @@ import Login from "./pages/Login.jsx";
 import GuestDetail from "./pages/guests/GuestDetail.jsx";
 import GuestForm from "./pages/guests/GuestForm.jsx";
 import GuestList from "./pages/guests/GuestList.jsx";
+import Search from "./pages/search/Search.jsx";
 import Staging from "./pages/staging/Staging.jsx";
 import VideoDetail from "./pages/videos/VideoDetail.jsx";
 import VideoForm from "./pages/videos/VideoForm.jsx";
@@ -26,6 +27,7 @@ export default function App() {
       >
         <Route index element={<Home />} />
         <Route path="catalogs/:key?" element={<Catalogs />} />
+        <Route path="search" element={<Search />} />
         <Route path="guests" element={<GuestList />} />
         <Route path="guests/new" element={<GuestForm />} />
         <Route path="guests/:id" element={<GuestDetail />} />

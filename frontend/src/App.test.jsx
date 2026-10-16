@@ -104,7 +104,7 @@ describe("layout", () => {
     setToken("tok");
     apiOk();
     renderApp("/");
-    for (const name of ["Inicio", "Catálogos", "Invitados", "Videos"]) {
+    for (const name of ["Inicio", "Buscar", "Catálogos", "Invitados", "Videos"]) {
       expect(await screen.findByRole("link", { name })).toBeInTheDocument();
     }
     expect(await screen.findByText(/✅ OK/)).toBeInTheDocument();

@@ -1,0 +1,54 @@
+// Filtros del buscador: se guardan en la URL (se pueden compartir y el botón Atrás funciona).
+export const SCOPES = [
+  { value: "reviewed", label: "Revisados" },
+  { value: "unreviewed", label: "Sin revisar" },
+  { value: "both", label: "Ambos" },
+];
+
+const numbers = (values) => values.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+
+// Lee los filtros de la URL; lo que no se entiende se ignora (alcance por defecto: revisados).
+export function readFilters(params) {
+  const scope = params.get("scope");
+  const hasContacts = params.get("has_contacts");
+  return {
+    scope: SCOPES.some((s) => s.value === scope) ? scope : "reviewed",
+    q: params.get("q") || "",
+    category_ids: numbers(params.getAll("category_ids")),
+    program_ids: numbers(params.getAll("program_ids")),
+    has_contacts: hasContacts === "true" || hasContacts === "false" ? hasContacts : "",
+    contact_type_ids: numbers(params.getAll("contact_type_ids")),
+    published_from: params.get("published_from") || "",
+    published_to: params.get("published_to") || "",
+    page: Math.max(1, Number(params.get("page")) || 1),
+  };
+}
+
+// Cuántos filtros (sin contar el alcance) hay activos: se muestra en el botón del celular.
+export function activeFilterCount(filters) {
+  return [
+    filters.q,
+    filters.category_ids.length,
+    filters.program_ids.length,
+    filters.has_contacts,
+    filters.contact_type_ids.length,
+    filters.published_from,
+    filters.published_to,
+  ].filter(Boolean).length;
+}
+
+// Copia de la URL actual con los cambios; al cambiar un filtro se vuelve a la página 1.
+export function withChanges(params, changes) {
+  const next = new URLSearchParams(params);
+  Object.entries({ page: 1, ...changes }).forEach(([key, value]) => {
+    next.delete(key);
+    const values = Array.isArray(value) ? value : [value];
+    values.forEach((v) => {
+      if (v === "" || v === null || v === undefined) return;
+      if (key === "page" && Number(v) === 1) return;
+      if (key === "scope" && v === "reviewed") return;
+      next.append(key, String(v));
+    });
+  });
+  return next;
+}

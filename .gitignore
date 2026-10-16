@@ -19,6 +19,9 @@ frontend/dist/
 # Muestras de videos de YouTube (datos locales de análisis)
 backend/data/
 
+# Herramientas locales de análisis (script de estadísticas de YouTube y su salida)
+backend/local_tools/
+
 # Respuestas de la hoja de revisión y respaldos de la referencia, si se guardan fuera de backend/data/
 respuestas_revision*.json
 *.backup_*.json

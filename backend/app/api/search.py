@@ -1,0 +1,49 @@
+"""Endpoint de búsqueda de invitados (Fase 4). Solo lectura, protegido con require_admin."""
+from datetime import date
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import require_admin
+from app.db.session import get_db
+from app.schemas.guests import MAX_AGE
+from app.schemas.search import SearchGuestPage
+from app.services import search as service
+
+router = APIRouter(prefix="/search", tags=["search"], dependencies=[Depends(require_admin)])
+
+
+@router.get("/guests", response_model=SearchGuestPage)
+def search_guests(
+    scope: Literal["reviewed", "unreviewed", "both"] = "reviewed",
+    q: str | None = Query(None, max_length=200),
+    category_ids: list[int] | None = Query(None),
+    program_ids: list[int] | None = Query(None),
+    has_contacts: bool | None = None,
+    contact_type_ids: list[int] | None = Query(None),
+    published_from: date | None = None,
+    published_to: date | None = None,
+    # Soportados por la API aunque la pantalla de la primera versión no los muestra.
+    age_min: int | None = Query(None, ge=0, le=MAX_AGE),
+    age_max: int | None = Query(None, ge=0, le=MAX_AGE),
+    borough_id: int | None = None,
+    event_borough_ids: list[int] | None = Query(None),
+    video_type_ids: list[int] | None = Query(None),
+    video_id: int | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(service.DEFAULT_PAGE_SIZE, ge=1, le=service.MAX_PAGE_SIZE),
+    db: Session = Depends(get_db),
+):
+    try:
+        items, total = service.search_guests(
+            db, scope=scope, q=q, category_ids=category_ids, program_ids=program_ids,
+            has_contacts=has_contacts, contact_type_ids=contact_type_ids,
+            published_from=published_from, published_to=published_to,
+            age_min=age_min, age_max=age_max, borough_id=borough_id,
+            event_borough_ids=event_borough_ids, video_type_ids=video_type_ids, video_id=video_id,
+            page=page, page_size=page_size,
+        )
+    except service.SearchInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return SearchGuestPage(items=items, total=total, page=page, page_size=page_size)

@@ -1002,3 +1002,7 @@ button.quick {
     gap: 0.5rem;
   }
 }
+
+.result-meta {
+  margin: 0;
+}

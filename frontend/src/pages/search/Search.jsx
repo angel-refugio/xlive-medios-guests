@@ -4,8 +4,9 @@ import { api } from "../../api/client.js";
 import Pager from "../../components/Pager.jsx";
 import { useCatalog } from "../../hooks/useCatalog.js";
 import GuestResultCard from "./GuestResultCard.jsx";
+import VideoResultCard from "./VideoResultCard.jsx";
 import SearchFilters from "./SearchFilters.jsx";
-import { SCOPES, activeFilterCount, readFilters, withChanges } from "./filters.js";
+import { SCOPES, VIEWS, activeFilterCount, readFilters, withChanges } from "./filters.js";
 
 // Buscador de invitados (Fase 4). Los filtros viven en la URL; el panel de filtros queda fijo en
 // pantallas grandes y se abre como panel en el celular.
@@ -13,7 +14,8 @@ export default function Search() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [state, setState] = useState({ data: null, error: "" });
+  // `view` dice de qué vista son los datos: al cambiar de vista no se pintan con la tarjeta equivocada.
+  const [state, setState] = useState({ data: null, error: "", view: "guests" });
 
   const catalogs = {
     categories: useCatalog("guest-categories"),
@@ -24,15 +26,16 @@ export default function Search() {
   const query = params.toString();
   useEffect(() => {
     let cancelled = false;
-    setState({ data: null, error: "" });
+    const { view, ...apiFilters } = readFilters(new URLSearchParams(query));
+    setState({ data: null, error: "", view });
     api
-      .get("/search/guests", readFilters(new URLSearchParams(query)))
+      .get(VIEWS.find((v) => v.value === view).endpoint, apiFilters)
       .then((data) => {
-        if (!cancelled) setState({ data, error: "" });
+        if (!cancelled) setState({ data, error: "", view });
       })
       .catch((err) => {
-        console.error("[pages.Search.load] No se pudo buscar invitados:", err);
-        if (!cancelled) setState({ data: null, error: err.message });
+        console.error("[pages.Search.load] No se pudo hacer la búsqueda:", err);
+        if (!cancelled) setState({ data: null, error: err.message, view });
       });
     return () => {
       cancelled = true;
@@ -41,8 +44,11 @@ export default function Search() {
 
   const change = (changes) => setParams(withChanges(params, changes));
   const clear = () => setParams(withChanges(new URLSearchParams(), { scope: filters.scope }));
-  const { data, error } = state;
+  const current = state.view === filters.view;
+  const data = current ? state.data : null;
+  const error = current ? state.error : "";
   const activeCount = activeFilterCount(filters);
+  const view = VIEWS.find((v) => v.value === filters.view);
 
   return (
     <section className="search-page">
@@ -56,6 +62,19 @@ export default function Search() {
         >
           {activeCount > 0 ? `Filtros (${activeCount})` : "Filtros"}
         </button>
+      </div>
+
+      <div className="scope-buttons" role="group" aria-label="Vista de los resultados">
+        {VIEWS.map((item) => (
+          <button
+            key={item.value}
+            type="button"
+            aria-pressed={filters.view === item.value}
+            onClick={() => change({ view: item.value })}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
 
       <div className="scope-buttons" role="group" aria-label="Alcance de la búsqueda">
@@ -97,8 +116,8 @@ export default function Search() {
           {data && data.total === 0 && (
             <p className="muted">
               {activeCount > 0
-                ? "Ningún invitado cumple estos filtros. Prueba quitar alguno."
-                : "Todavía no hay invitados en este alcance."}
+                ? `Ningún ${filters.view === "videos" ? "video" : "invitado"} cumple estos filtros. Prueba quitar alguno.`
+                : `Todavía no hay ${view.noun} en este alcance.`}
             </p>
           )}
           {data && data.total > 0 && data.items.length === 0 && (
@@ -109,11 +128,13 @@ export default function Search() {
 
           {data && data.items.length > 0 && (
             <>
-              <p className="muted">{`${data.total} ${data.total === 1 ? "invitado" : "invitados"}`}</p>
+              <p className="muted">{`${data.total} ${data.total === 1 ? view.noun.slice(0, -1) : view.noun}`}</p>
               <div className="result-list">
-                {data.items.map((guest) => (
-                  <GuestResultCard key={guest.id ?? `candidate-${guest.full_name}`} guest={guest} />
-                ))}
+                {filters.view === "videos"
+                  ? data.items.map((video) => <VideoResultCard key={video.id} video={video} />)
+                  : data.items.map((guest) => (
+                      <GuestResultCard key={guest.id ?? `candidate-${guest.full_name}`} guest={guest} />
+                    ))}
               </div>
             </>
           )}
@@ -123,7 +144,7 @@ export default function Search() {
               page={filters.page}
               pageSize={data.page_size}
               total={data.total}
-              noun="invitados"
+              noun={view.noun}
               onPage={(n) => change({ page: n })}
             />
           )}

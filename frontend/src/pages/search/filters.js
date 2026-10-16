@@ -5,6 +5,12 @@ export const SCOPES = [
   { value: "both", label: "Ambos" },
 ];
 
+// Vista de resultados: una tarjeta por invitado o una por video.
+export const VIEWS = [
+  { value: "guests", label: "Por invitado", noun: "invitados", endpoint: "/search/guests" },
+  { value: "videos", label: "Por video", noun: "videos", endpoint: "/search/videos" },
+];
+
 const numbers = (values) => values.map(Number).filter((n) => Number.isInteger(n) && n > 0);
 
 // Lee los filtros de la URL; lo que no se entiende se ignora (alcance por defecto: revisados).
@@ -12,6 +18,7 @@ export function readFilters(params) {
   const scope = params.get("scope");
   const hasContacts = params.get("has_contacts");
   return {
+    view: params.get("view") === "videos" ? "videos" : "guests",
     scope: SCOPES.some((s) => s.value === scope) ? scope : "reviewed",
     q: params.get("q") || "",
     category_ids: numbers(params.getAll("category_ids")),
@@ -47,6 +54,7 @@ export function withChanges(params, changes) {
       if (v === "" || v === null || v === undefined) return;
       if (key === "page" && Number(v) === 1) return;
       if (key === "scope" && v === "reviewed") return;
+      if (key === "view" && v === "guests") return;
       next.append(key, String(v));
     });
   });

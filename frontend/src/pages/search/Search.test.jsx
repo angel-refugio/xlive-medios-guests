@@ -52,8 +52,24 @@ const carlos = {
   participations: [participation(7, { title: "Pendiente de revisar", reviewed: false })],
 };
 
-const lastSearch = (fetchMock) => {
-  const calls = callsTo(fetchMock, "GET", "/search/guests");
+const video = (n, overrides = {}) => ({
+  id: n,
+  youtube_video_id: `yt${n}`,
+  title: `Entrevista ${n}`,
+  published_at: "2024-05-05T12:00:00+00:00",
+  duration_seconds: 3725,
+  program: "Buenos días",
+  video_type: null,
+  event_borough: null,
+  guests: [
+    { id: 1, full_name: "Ana López", status: "reviewed", reviewed: true, categories: ["Cantante"], contact_count: 2 },
+    { id: null, full_name: "Carlos Díaz", status: "unreviewed", reviewed: false, categories: [], contact_count: 0 },
+  ],
+  ...overrides,
+});
+
+const lastSearch = (fetchMock, path = "/search/guests") => {
+  const calls = callsTo(fetchMock, "GET", path);
   return new URLSearchParams(calls[calls.length - 1][0].split("?")[1] || "");
 };
 
@@ -247,10 +263,75 @@ describe("Buscador", () => {
   });
 });
 
+describe("Buscador: vista por video", () => {
+  it("el botón 'Por video' consulta /search/videos y muestra la tarjeta del video", async () => {
+    const { fetchMock } = createFakeBackend({ searchGuests: [ana], searchVideos: [video(5)], pageSize: 20 });
+    const user = userEvent.setup();
+    renderApp("/search");
+    await screen.findByRole("link", { name: "Ana López" });
+    expect(screen.getByRole("button", { name: "Por invitado" })).toHaveAttribute("aria-pressed", "true");
+
+    await user.click(screen.getByRole("button", { name: "Por video" }));
+    const card = (await screen.findByRole("link", { name: "Entrevista 5" })).closest("article");
+    expect(screen.getByRole("button", { name: "Por video" })).toHaveAttribute("aria-pressed", "true");
+    expect(lastSearch(fetchMock, "/search/videos").get("scope")).toBe("reviewed");
+    expect(lastSearch(fetchMock, "/search/videos").get("view")).toBeNull();
+    expect(screen.getByRole("link", { name: "Entrevista 5" })).toHaveAttribute("href", "/videos/5");
+    expect(card).toHaveTextContent("1:02:05");
+    expect(card).toHaveTextContent("Buenos días");
+    expect(within(card).getByRole("link", { name: "Ver en YouTube" })).toHaveAttribute(
+      "href",
+      "https://www.youtube.com/watch?v=yt5"
+    );
+    expect(screen.getByText("1 video")).toBeInTheDocument();
+  });
+
+  it("muestra los invitados del video, marca los sin revisar y solo cuenta los contactos", async () => {
+    createFakeBackend({ searchVideos: [video(5)], pageSize: 20 });
+    renderApp("/search?view=videos&scope=both");
+    const card = (await screen.findByRole("link", { name: "Entrevista 5" })).closest("article");
+    expect(card).toHaveTextContent("Invitados (2)");
+    expect(within(card).getByRole("link", { name: "Ana López" })).toHaveAttribute("href", "/guests/1");
+    expect(card).toHaveTextContent("Cantante · 2 contactos ocultos por seguridad");
+    expect(within(card).queryByRole("link", { name: "Carlos Díaz" })).not.toBeInTheDocument();
+    expect(card).toHaveTextContent("talento sin dato · sin contacto");
+    expect(card.querySelectorAll(".badge-unreviewed")).toHaveLength(1);
+  });
+
+  it("un video sin invitados lo dice; los filtros y el alcance se conservan al cambiar de vista", async () => {
+    const { fetchMock } = createFakeBackend({
+      searchGuests: [ana], searchVideos: [video(6, { guests: [] })], pageSize: 20,
+    });
+    const user = userEvent.setup();
+    renderApp("/search?scope=both&q=ana&program_ids=1");
+    await screen.findByRole("link", { name: "Ana López" });
+
+    await user.click(screen.getByRole("button", { name: "Por video" }));
+    expect(await screen.findByText("Sin invitados registrados.")).toBeInTheDocument();
+    const q = lastSearch(fetchMock, "/search/videos");
+    expect([q.get("scope"), q.get("q"), q.getAll("program_ids")]).toEqual(["both", "ana", ["1"]]);
+
+    await user.click(screen.getByRole("button", { name: "Por invitado" }));
+    await screen.findByRole("link", { name: "Ana López" });
+  });
+
+  it("sin resultados y paginación hablan de videos", async () => {
+    createFakeBackend({ searchVideos: [] });
+    const { unmount } = renderApp("/search?view=videos");
+    expect(await screen.findByText("Todavía no hay videos en este alcance.")).toBeInTheDocument();
+    unmount();
+
+    createFakeBackend({ searchVideos: [video(1), video(2), video(3)], pageSize: 2 });
+    renderApp("/search?view=videos");
+    expect(await screen.findByText("Página 1 de 2 · 3 videos")).toBeInTheDocument();
+  });
+});
+
 describe("filtros de la URL", () => {
   it("ignora lo que no entiende y usa revisados por defecto", () => {
-    const f = readFilters(new URLSearchParams("scope=todos&category_ids=abc&category_ids=3&has_contacts=quizas&page=-4"));
+    const f = readFilters(new URLSearchParams("scope=todos&view=otra&category_ids=abc&category_ids=3&has_contacts=quizas&page=-4"));
     expect(f.scope).toBe("reviewed");
+    expect(f.view).toBe("guests");
     expect(f.category_ids).toEqual([3]);
     expect(f.has_contacts).toBe("");
     expect(f.page).toBe(1);
@@ -262,6 +343,8 @@ describe("filtros de la URL", () => {
     expect(next.toString()).toBe("scope=both&category_ids=5");
     expect(withChanges(base, { scope: "reviewed" }).toString()).toBe("category_ids=1&category_ids=2");
     expect(withChanges(base, { page: 3 }).get("page")).toBe("3");
+    expect(withChanges(base, { view: "videos" }).toString()).toBe("scope=both&category_ids=1&category_ids=2&view=videos");
+    expect(withChanges(new URLSearchParams("view=videos"), { view: "guests" }).toString()).toBe("");
   });
 
   it("cuenta los filtros activos sin contar el alcance", () => {

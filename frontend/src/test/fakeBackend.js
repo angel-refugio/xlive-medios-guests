@@ -17,6 +17,7 @@ export function createFakeBackend({
   // Por defecto: corrida exitosa que "proceso" todo el lote pedido, sin errores.
   ingestionRun,
   searchGuests = [], // resultados fijos de GET /search/guests (ver SEARCH_GUEST_DEFAULTS en Search.test)
+  searchVideos = [], // resultados fijos de GET /search/videos
   pageSize = 2,
   onRequest,
 } = {}) {
@@ -25,6 +26,7 @@ export function createFakeBackend({
   const db = {
     guests: structuredClone(guests),
     searchGuests: structuredClone(searchGuests),
+    searchVideos: structuredClone(searchVideos),
     contacts: structuredClone(contacts),
     videos: structuredClone(videos),
     participations: structuredClone(participations),
@@ -153,6 +155,10 @@ export function createFakeBackend({
     // ---- Buscador (Fase 4): resultados fijos; las pruebas revisan los parámetros enviados ----
     if (pathname === "/search/guests" && method === "GET") {
       return fakeResponse(200, pageOf(db.searchGuests, params));
+    }
+
+    if (pathname === "/search/videos" && method === "GET") {
+      return fakeResponse(200, pageOf(db.searchVideos, params));
     }
 
     // ---- Invitados ----

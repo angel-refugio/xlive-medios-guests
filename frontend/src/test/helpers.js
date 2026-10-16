@@ -18,3 +18,16 @@ export function mockFetch(handler) {
   vi.stubGlobal("fetch", fn);
   return fn;
 }
+
+// Respuesta con un archivo (exportaciones): `blob()` y el encabezado Content-Disposition.
+export function fakeFileResponse(text, filename, type = "text/csv") {
+  return {
+    ok: true,
+    status: 200,
+    headers: { get: (name) => (name.toLowerCase() === "content-disposition" ? `attachment; filename="${filename}"` : null) },
+    blob: async () => new Blob([text], { type }),
+    json: async () => {
+      throw new Error("es un archivo");
+    },
+  };
+}

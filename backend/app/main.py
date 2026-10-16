@@ -3,7 +3,7 @@ import logging
 
 from fastapi import FastAPI
 
-from app.api import auth, contacts, guests, health, ingestion, participations, program_hosts, search, staging, videos
+from app.api import auth, contacts, guests, health, ingestion, participations, export, program_hosts, search, staging, videos
 from app.api.catalogs import CATALOG_ROUTERS
 
 logging.basicConfig(
@@ -23,5 +23,6 @@ app.include_router(videos.router)
 app.include_router(participations.guest_router)
 app.include_router(participations.video_router)
 app.include_router(search.router)
+app.include_router(export.router)
 app.include_router(staging.router)
 app.include_router(ingestion.router)

@@ -1006,3 +1006,27 @@ button.quick {
 .result-meta {
   margin: 0;
 }
+
+/* Exportación (Fase 5): ventana encima de la pantalla */
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(3, 6, 15, 0.75);
+}
+
+.modal {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}

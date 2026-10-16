@@ -1,4 +1,4 @@
-import { fakeResponse, mockFetch } from "./helpers.js";
+import { fakeFileResponse, fakeResponse, mockFetch } from "./helpers.js";
 
 // API simulada con estado para invitados, contactos, videos, participaciones y catálogos
 // (pruebas de pantallas). `onRequest(url, options)` permite inyectar respuestas
@@ -18,6 +18,7 @@ export function createFakeBackend({
   ingestionRun,
   searchGuests = [], // resultados fijos de GET /search/guests (ver SEARCH_GUEST_DEFAULTS en Search.test)
   searchVideos = [], // resultados fijos de GET /search/videos
+  exportPassword = "clave-correcta", // contraseña que acepta POST /export/search
   pageSize = 2,
   onRequest,
 } = {}) {
@@ -159,6 +160,13 @@ export function createFakeBackend({
 
     if (pathname === "/search/videos" && method === "GET") {
       return fakeResponse(200, pageOf(db.searchVideos, params));
+    }
+
+    // ---- Exportación (Fase 5): valida la contraseña y devuelve un archivo de mentira ----
+    if (pathname === "/export/search" && method === "POST") {
+      if (body.password !== exportPassword) return fakeResponse(403, { detail: "Contraseña incorrecta" });
+      const ext = body.format;
+      return fakeFileResponse(`contenido ${body.view}`, `xlive_${body.view}_20261016.${ext}`, ext === "pdf" ? "application/pdf" : "text/csv");
     }
 
     // ---- Invitados ----

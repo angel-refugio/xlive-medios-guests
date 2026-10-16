@@ -1,6 +1,6 @@
 # Arquitectura — X Live Medios
 
-Documento vivo (actualizado al cierre de la Fase 4). Fuente de requisitos: `PROJECT_BRIEF.md`.
+Documento vivo (actualizado al cierre de la Fase 5). Fuente de requisitos: `PROJECT_BRIEF.md`.
 
 ## Estilo
 Monolito modular: un backend FastAPI, una base PostgreSQL y un frontend React.
@@ -98,6 +98,20 @@ Solo lectura, pensado para que la Fase 5 lo reutilice al exportar. Plan y decisi
 - **Frontend** (`pages/search/`): filtros en la URL, panel fijo en pantallas grandes y panel "Filtros"
   en celular; vistas "Por invitado" y "Por video". Código: `services/search.py`, `services/search_videos.py`,
   `api/search.py`, `schemas/search.py`.
+
+## Exportación (Fase 5)
+`POST /export/search` baja a CSV o PDF lo que muestra la pantalla Buscar (misma vista, alcance y filtros). Plan y
+decisiones: `docs/PHASE5_PLAN.md`. Código: `services/export.py`, `api/export.py`, `schemas/export.py` y, en el
+frontend, `pages/search/ExportDialog.jsx`.
+- **Contraseña en cada exportación**: va en el cuerpo (nunca en la URL) y la valida el backend contra el usuario con
+  sesión. Incorrecta → **403** (no 401: el cliente cierra la sesión con un 401). No se escribe en logs; el registro
+  solo guarda usuario, formato, vista y número de filas.
+- **Qué lleva**: todo el resultado filtrado (tope de 5,000 filas; si hay más pide acotar). Por invitado: estado,
+  nombre, talento, edad, alcaldía, contactos (con sus valores, sin los rechazados) y participaciones. Por video: título,
+  fecha, duración, programa, tipo, alcaldía, enlace e invitados. Lo sin revisar va marcado.
+- **CSV**: UTF-8 con BOM; las celdas que empiezan con `= + - @` se neutralizan (inyección de fórmulas).
+- **PDF** (`reportlab`): carta horizontal, encabezado repetido por página, filtros y nota de datos sin revisar. Las
+  listas largas de una celda se recortan a 8 (el CSV va completo) porque una fila no puede ser más alta que la página.
 
 ## Ingesta con IA (Fase 3)
 Pipeline por video, sin transcripción (solo título y descripción), disparado a demanda (`app.services.pipeline.run_batch`) desde la app o un script — todavía sin ninguno de los dos, la fase 3 dejó el orquestador listo pero no su disparador:

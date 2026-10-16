@@ -21,12 +21,15 @@ reglas de trabajo en `CLAUDE.md`.
   (propuestas de la IA) o ambos. Los contactos solo se indican, no se muestran. Los selectores de
   invitado y video tienen búsqueda por texto. Completada el 2026-10-16 (migraciones 0011 a 0013);
   quedan opcionales la ventana de detalle y los comentarios del Ing. al demo.
+- Fase 5 (Exportación): completada el 2026-10-16, ver `docs/PHASE5_PLAN.md`. El botón **Exportar** de Buscar
+  baja los resultados en **CSV o PDF** (tablas), a elección del administrador, y pide su contraseña en cada
+  exportación. El archivo incluye los datos de contacto. Requiere `reportlab` (`pip install -r requirements.txt`).
 
 ## Estructura
 ```
 backend/    FastAPI + SQLAlchemy + Alembic (ver docs/ARCHITECTURE.md)
 frontend/   React (Vite) + Vitest
-docs/       ARCHITECTURE.md, DATA_MODEL.md, PHASE2_PLAN.md, PHASE3_PLAN.md, PHASE4_PLAN.md
+docs/       ARCHITECTURE.md, DATA_MODEL.md, PHASE2_PLAN.md, PHASE3_PLAN.md, PHASE4_PLAN.md, PHASE5_PLAN.md
 docker-compose.yml   PostgreSQL + pgAdmin
 ```
 

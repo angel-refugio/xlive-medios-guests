@@ -96,16 +96,51 @@ export async function request(path, { method = "GET", body, params, auth = true 
     // Respuesta sin JSON: se usa el mensaje genérico por código HTTP.
   }
 
-  if (!res.ok) {
-    if (res.status === 401 && token) {
-      clearToken();
-      if (onUnauthorized) onUnauthorized();
-    }
-    const message = messageFromDetail(data?.detail, res.status);
-    console.error(`[api.client.request] ${method} ${path} → ${res.status}: ${message}`);
-    throw new ApiError(message, res.status);
-  }
+  if (!res.ok) throw await failure(res, data, token, `${method} ${path}`);
   return data;
+}
+
+// Error legible de una respuesta fallida; un 401 con sesión activa la cierra.
+async function failure(res, data, token, what) {
+  if (res.status === 401 && token) {
+    clearToken();
+    if (onUnauthorized) onUnauthorized();
+  }
+  const message = messageFromDetail(data?.detail, res.status);
+  console.error(`[api.client.request] ${what} → ${res.status}: ${message}`);
+  return new ApiError(message, res.status);
+}
+
+// Nombre de archivo de un encabezado Content-Disposition (attachment; filename="x.csv").
+export function filenameFromDisposition(header, fallback = "exportacion") {
+  const match = /filename="?([^";]+)"?/i.exec(header || "");
+  return match ? match[1] : fallback;
+}
+
+// POST que responde un archivo (exportaciones). Devuelve { blob, filename }; los errores llegan como
+// ApiError con el mensaje del servidor (p. ej. 403 "Contraseña incorrecta").
+export async function download(path, body) {
+  const token = getToken();
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res;
+  try {
+    res = await fetch(buildUrl(path), { method: "POST", headers, body: JSON.stringify(body) });
+  } catch (err) {
+    console.error(`[api.client.download] Falló la conexión (POST ${path}):`, err);
+    throw new ApiError("No se pudo conectar con el servidor", 0);
+  }
+  if (!res.ok) {
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {
+      // Sin JSON: mensaje genérico por código HTTP.
+    }
+    throw await failure(res, data, token, `POST ${path}`);
+  }
+  return { blob: await res.blob(), filename: filenameFromDisposition(res.headers?.get("Content-Disposition")) };
 }
 
 export const api = {
@@ -114,6 +149,8 @@ export const api = {
   put: (path, body) => request(path, { method: "PUT", body }),
   patch: (path, body) => request(path, { method: "PATCH", body }),
   // Los borrados de la API exigen confirm=true; la UI debe pedir confirmación antes de llamar.
+  // Descarga de archivos; la contraseña va en el cuerpo, nunca en la URL.
+  download: (path, body) => download(path, body),
   del: (path) => request(path, { method: "DELETE", params: { confirm: true } }),
 };
 

@@ -38,12 +38,12 @@ Organización: categoría, tipo de talento, edad, alcaldía, programa y temporad
 - Usuario único de la app: "administrador" con todos los permisos (por ahora)
 - Fuente de datos: YouTube Data API v3
 
-## Roadmap (última fase completada: 4 — plan en `docs/PHASE4_PLAN.md`; la fase 5 empieza solo con acuerdo del usuario; fase 3 en `docs/PHASE3_PLAN.md`; fase 2 en `docs/PHASE2_PLAN.md`)
+## Roadmap (última fase completada: 5 — plan en `docs/PHASE4_PLAN.md`; la fase 6 empieza solo con acuerdo del usuario; fase 3 en `docs/PHASE3_PLAN.md`; fase 2 en `docs/PHASE2_PLAN.md`)
 1. Diseño y fundación (modelo de datos, arquitectura, entorno) — completada
 2. Autenticación y CRUD base — completada
 3. Pipeline de ingesta (ETL con IA) + Staging Review — completada (2026-10-12); **pendiente: actualizar las instrucciones a v6 en cuanto se revisen ~100 videos y antes de la carga masiva (Fase 7)**
 4. Buscador y filtros — completada (2026-10-16)
-5. Exportación a Excel/CSV
+5. Exportación a CSV y PDF (tablas), con contraseña del admin — completada (2026-10-16)
 6. Seguimiento de re-contacto
 7. Carga histórica masiva
 8. Pulido, pruebas y entrega

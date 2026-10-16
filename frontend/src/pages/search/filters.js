@@ -44,6 +44,20 @@ export function activeFilterCount(filters) {
   ].filter(Boolean).length;
 }
 
+// Filtros tal como los espera POST /export/search (los mismos de la búsqueda, con tipos reales).
+export function toExportFilters(filters) {
+  return {
+    scope: filters.scope,
+    q: filters.q || null,
+    category_ids: filters.category_ids,
+    program_ids: filters.program_ids,
+    has_contacts: filters.has_contacts === "" ? null : filters.has_contacts === "true",
+    contact_type_ids: filters.contact_type_ids,
+    published_from: filters.published_from || null,
+    published_to: filters.published_to || null,
+  };
+}
+
 // Copia de la URL actual con los cambios; al cambiar un filtro se vuelve a la página 1.
 export function withChanges(params, changes) {
   const next = new URLSearchParams(params);

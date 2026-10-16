@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { fakeResponse, mockFetch } from "../test/helpers.js";
+import { fakeFileResponse, fakeResponse, mockFetch } from "../test/helpers.js";
 import {
   ApiError,
   api,
+  download,
+  filenameFromDisposition,
   getToken,
   login,
   messageFromDetail,
@@ -126,5 +128,51 @@ describe("login", () => {
     expect(getToken()).toBeNull();
     expect(handler).not.toHaveBeenCalled();
     setUnauthorizedHandler(null);
+  });
+});
+
+describe("download", () => {
+  it("envía el cuerpo por POST con el token y devuelve el archivo y su nombre", async () => {
+    setToken("abc");
+    const fetchMock = mockFetch(() => fakeFileResponse("a,b", "xlive_invitados_20261016.csv"));
+    const result = await download("/export/search", { password: "x" });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/export/search");
+    expect(options.method).toBe("POST");
+    expect(options.headers.Authorization).toBe("Bearer abc");
+    expect(JSON.parse(options.body)).toEqual({ password: "x" });
+    expect(result.filename).toBe("xlive_invitados_20261016.csv");
+    expect(result.blob.size).toBe(3);
+    expect(result.blob.type).toBe("text/csv");
+  });
+
+  it("un 403 (contraseña incorrecta) es un error legible y NO cierra la sesión", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setToken("abc");
+    mockFetch(() => fakeResponse(403, { detail: "Contraseña incorrecta" }));
+    await expect(download("/export/search", {})).rejects.toMatchObject({ message: "Contraseña incorrecta", status: 403 });
+    expect(getToken()).toBe("abc");
+  });
+
+  it("un 401 con sesión sí la cierra", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setToken("abc");
+    mockFetch(() => fakeResponse(401, { detail: "Sesión expirada" }));
+    await expect(download("/export/search", {})).rejects.toBeInstanceOf(ApiError);
+    expect(getToken()).toBeNull();
+  });
+
+  it("sin conexión da un mensaje claro", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFetch(() => {
+      throw new Error("red caída");
+    });
+    await expect(download("/export/search", {})).rejects.toMatchObject({ status: 0 });
+  });
+
+  it("filenameFromDisposition lee el nombre con o sin comillas y usa uno por defecto", () => {
+    expect(filenameFromDisposition('attachment; filename="a b.pdf"')).toBe("a b.pdf");
+    expect(filenameFromDisposition("attachment; filename=reporte.csv")).toBe("reporte.csv");
+    expect(filenameFromDisposition(null)).toBe("exportacion");
   });
 });

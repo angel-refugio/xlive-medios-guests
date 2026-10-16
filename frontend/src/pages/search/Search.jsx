@@ -6,7 +6,8 @@ import { useCatalog } from "../../hooks/useCatalog.js";
 import GuestResultCard from "./GuestResultCard.jsx";
 import VideoResultCard from "./VideoResultCard.jsx";
 import SearchFilters from "./SearchFilters.jsx";
-import { SCOPES, VIEWS, activeFilterCount, readFilters, withChanges } from "./filters.js";
+import ExportDialog from "./ExportDialog.jsx";
+import { SCOPES, VIEWS, activeFilterCount, readFilters, toExportFilters, withChanges } from "./filters.js";
 
 // Buscador de invitados (Fase 4). Los filtros viven en la URL; el panel de filtros queda fijo en
 // pantallas grandes y se abre como panel en el celular.
@@ -14,6 +15,7 @@ export default function Search() {
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => readFilters(params), [params]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   // `view` dice de qué vista son los datos: al cambiar de vista no se pintan con la tarjeta equivocada.
   const [state, setState] = useState({ data: null, error: "", view: "guests" });
 
@@ -54,15 +56,23 @@ export default function Search() {
     <section className="search-page">
       <div className="page-head">
         <h1>Buscar</h1>
-        <button
-          type="button"
-          className="search-filters-toggle only-mobile"
-          aria-expanded={filtersOpen}
-          onClick={() => setFiltersOpen(true)}
-        >
-          {activeCount > 0 ? `Filtros (${activeCount})` : "Filtros"}
-        </button>
+        <div className="page-actions">
+          <button type="button" onClick={() => setExporting(true)}>
+            Exportar
+          </button>
+          <button
+            type="button"
+            className="search-filters-toggle only-mobile"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(true)}
+          >
+            {activeCount > 0 ? `Filtros (${activeCount})` : "Filtros"}
+          </button>
+        </div>
       </div>
+      {exporting && (
+        <ExportDialog view={filters.view} filters={toExportFilters(filters)} onClose={() => setExporting(false)} />
+      )}
 
       <div className="scope-buttons" role="group" aria-label="Vista de los resultados">
         {VIEWS.map((item) => (

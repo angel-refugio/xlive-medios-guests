@@ -46,3 +46,34 @@ class SearchGuestPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class SearchVideoGuest(BaseModel):
+    # None = invitado propuesto por la IA que todavía no está registrado.
+    id: int | None
+    full_name: str
+    status: Literal["reviewed", "unreviewed"]
+    # De esta participación: False = la propone la IA y nadie la ha revisado.
+    reviewed: bool
+    categories: list[str]
+    # Solo el número: los valores de los contactos nunca salen por aquí.
+    contact_count: int
+
+
+class SearchVideoOut(BaseModel):
+    id: int
+    youtube_video_id: str
+    title: str
+    published_at: datetime | None
+    duration_seconds: int | None
+    program: str | None
+    video_type: str | None
+    event_borough: str | None
+    guests: list[SearchVideoGuest]
+
+
+class SearchVideoPage(BaseModel):
+    items: list[SearchVideoOut]
+    total: int
+    page: int
+    page_size: int

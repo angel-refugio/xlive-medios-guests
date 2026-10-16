@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_admin
 from app.db.session import get_db
 from app.schemas.guests import MAX_AGE
-from app.schemas.search import SearchGuestPage
+from app.schemas.search import SearchGuestPage, SearchVideoPage
 from app.services import search as service
+from app.services import search_videos as videos_service
 
 router = APIRouter(prefix="/search", tags=["search"], dependencies=[Depends(require_admin)])
 
@@ -47,3 +48,33 @@ def search_guests(
     except service.SearchInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     return SearchGuestPage(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/videos", response_model=SearchVideoPage)
+def search_videos(
+    scope: Literal["reviewed", "unreviewed", "both"] = "reviewed",
+    q: str | None = Query(None, max_length=200),
+    category_ids: list[int] | None = Query(None),
+    program_ids: list[int] | None = Query(None),
+    has_contacts: bool | None = None,
+    contact_type_ids: list[int] | None = Query(None),
+    published_from: date | None = None,
+    published_to: date | None = None,
+    # Soportados por la API aunque la pantalla de la primera versión no los muestra.
+    event_borough_ids: list[int] | None = Query(None),
+    video_type_ids: list[int] | None = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(service.DEFAULT_PAGE_SIZE, ge=1, le=service.MAX_PAGE_SIZE),
+    db: Session = Depends(get_db),
+):
+    try:
+        items, total = videos_service.search_videos(
+            db, scope=scope, q=q, category_ids=category_ids, program_ids=program_ids,
+            has_contacts=has_contacts, contact_type_ids=contact_type_ids,
+            published_from=published_from, published_to=published_to,
+            event_borough_ids=event_borough_ids, video_type_ids=video_type_ids,
+            page=page, page_size=page_size,
+        )
+    except service.SearchInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return SearchVideoPage(items=items, total=total, page=page, page_size=page_size)

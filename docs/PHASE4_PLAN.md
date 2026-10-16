@@ -1,9 +1,9 @@
 # Plan — Fase 4: Buscador y filtros
 
-**Estado: fase activa desde 2026-10-12 (plan en borrador, sin codificar; hay un demo de la pantalla para que el Ing. Israel comente).** La fase 3 quedó completada
-con la nota de la v6 pendiente (ver `docs/PHASE3_PLAN.md`). No se codifica hasta resolver las
-preguntas abiertas de abajo. Este plan sale de `PROJECT_BRIEF.md` (Fase 4, FR-010), de lo hablado el
-2026-10-12 y de lo que ya existe en el código. Lo que no está decidido está en "Preguntas abiertas".
+**Estado: fase activa desde 2026-10-12 (plan con las 5 preguntas respondidas el 2026-10-16, sin codificar; hay un demo de la pantalla para que el Ing. Israel comente).** La fase 3 quedó completada
+con la nota de la v6 pendiente (ver `docs/PHASE3_PLAN.md`). Antes de codificar falta el visto bueno del
+usuario y los comentarios del Ing. al demo. Este plan sale de `PROJECT_BRIEF.md` (Fase 4, FR-010), de lo hablado el
+2026-10-12 y 2026-10-16 y de lo que ya existe en el código. Las decisiones están en "Decisiones tomadas".
 
 ## Objetivo
 
@@ -57,17 +57,20 @@ edad aproximada, alcaldía, cantidad de contactos (solo el número) y la lista d
 |---|---|---|
 | Texto libre `q` | nombre del invitado, título del video | sin importar mayúsculas ni acentos |
 | Tipo de talento (categorías) | solo revisados | varias a la vez = cualquiera. Medido el 2026-10-12: ningún candidato sin revisar trae `category_match` (0 de 138), así que en no revisados este filtro no encuentra nada hasta decidir la pregunta abierta de la v6 (ver `docs/PHASE3_PLAN.md`) |
-| Rango de edad (`age_min`, `age_max`) | solo revisados | |
-| Alcaldía del invitado | solo revisados | |
-| Alcaldía del evento | video | |
-| Tipo de video | video | |
-| Programa | video | |
-| Video | video (por id o título) | |
+| Programa | video | el campo más lleno hoy (43 de 180 videos) |
+| Tiene contacto (sí / no) y tipo de contacto | invitado | solo cuenta y tipos; nunca valores |
+| Fecha de publicación (desde / hasta) | video | siempre existe (viene de YouTube) |
 | Alcance | revisados / no revisados / ambos | por defecto, revisados |
 
-Si se usa un filtro que solo existe en los revisados (edad, alcaldía del invitado), los no
-revisados quedan fuera del resultado y la pantalla lo avisa ("estos filtros solo aplican a
-invitados revisados").
+**Filtros ocultos en la primera versión** (decidido 2026-10-16: con los datos actuales no aportan y
+solo ocupan espacio). Se vuelven a mostrar cuando la carga masiva (Fase 7) los llene:
+- Rango de edad (`age_min`, `age_max`) del invitado: 1 de 40 invitados tiene edad.
+- Alcaldía del invitado: 0 datos.
+- Alcaldía del evento: 0 datos.
+- Tipo de video: 0 datos.
+
+Los campos siguen en el modelo y en la captura manual; solo se oculta el filtro en el buscador.
+El filtro "Video" (por id) se queda como parte de la búsqueda de texto y de la vista "Por video".
 
 ### Búsqueda sin acentos, portable
 Se agrega una columna con el nombre normalizado (`normalize_name`, la misma función que usan los
@@ -89,7 +92,11 @@ cambios que pida el Ing. se anotan aquí antes de codificar.
 
 - **Aviso inicial** para quien revisa: casi no hay contactos, los "sin revisar" son propuestas de la
   IA, edad y alcaldía están casi vacías. En la app real queda como aviso breve, no como bloque fijo.
-- **Disposición:** filtros a la izquierda (se apilan arriba en celular) y resultados a la derecha.
+- **Disposición y responsive** (decidido 2026-10-16: la app debe funcionar en cualquier dispositivo y
+  tamaño de pantalla). En escritorio y tablet, filtros a la izquierda y resultados a la derecha; la
+  columna de filtros queda **fija en pantalla** (`position: sticky`, altura de la ventana, con scroll
+  interno si no cabe) y solo los resultados hacen scroll, aunque haya muchos videos. En celular los
+  filtros no se apilan arriba: un botón "Filtros" abre un panel y los resultados ocupan todo el ancho.
   Tema oscuro, mismos colores de la app.
 - **Alcance** como selector de tres botones (Revisados / Sin revisar / Ambos), arriba de los filtros.
 - **Dos vistas:** "Por invitado" y "Por video" (cierra la pregunta 4 como propuesta: se incluyen las dos).
@@ -106,7 +113,7 @@ cambios que pida el Ing. se anotan aquí antes de codificar.
   valor tapado (`55********`) solo para ilustrar; **la app real no devuelve los valores**: solo los
   tipos. Sin contactos: "El invitado no tiene contacto".
 - Valores vacíos se muestran como "sin dato" / "sin asignar"; los filtros que no aplican a sin revisar
-  avisan en pantalla.
+  (tipo de talento) avisan en pantalla.
 
 ### Ordenamiento y paginación
 Orden alfabético por nombre; páginas de 20 (máximo 100), igual que el resto de la API.
@@ -117,19 +124,20 @@ Cada paso es entregable por separado, con pruebas y sin cambiar el modelo salvo 
 
 1. **Búsqueda de invitados revisados (backend).** Migración con `normalized_name` en `guests`
    (con relleno) y servicio `app/services/search.py` con todos los filtros. Pruebas: cada filtro
-   solo y combinados, acentos, varias categorías, rangos de edad abiertos, invitado sin
-   participaciones, copias ocultas.
+   solo y combinados, acentos, varias categorías, tiene contacto y tipo, rango de fechas,
+   invitado sin participaciones, copias ocultas. Los filtros ocultos (edad, alcaldías, tipo de
+   video) pueden quedar soportados en el servicio sin mostrarse en la pantalla.
 2. **Alcance "no revisados" y "ambos" (backend).** `normalized_name` en
    `staging_guest_candidates`; los candidatos pendientes se agrupan por nombre y se excluyen los de
    videos que son copia. Pruebas: candidatos rechazados o aceptados no aparecen, filtros que no
    aplican, mezcla en "ambos" sin repetir al mismo invitado.
 3. **Endpoint `GET /search/guests`** (autenticado) con el contrato de arriba y manejo de errores
    con módulo y función en el mensaje. Pruebas de API: autenticación, validación de parámetros
-   (rango de edad al revés, alcance inválido), paginación.
+   (rango de fechas al revés, alcance inválido), paginación.
 4. **Pantalla "Buscar" (React).** Sigue el diseño del demo (sección "Pantalla"): filtros con los
    catálogos existentes, selector de alcance, vistas por invitado y por video, etiqueta "sin
-   revisar", enlace a YouTube y ventana de detalle de invitado y de video. Pruebas con el
-   `fakeBackend`.
+   revisar", enlace a YouTube y ventana de detalle de invitado y de video. Responsive: filtros
+   fijos en escritorio y panel "Filtros" en celular. Pruebas con el `fakeBackend`.
 5. **Búsqueda por texto en los selectores de 200.** Endpoint ligero de autocompletado para
    invitados y videos, usado en la cola de contactos y en participaciones. Pruebas de backend y
    frontend.
@@ -140,17 +148,23 @@ Cada paso es entregable por separado, con pruebas y sin cambiar el modelo salvo 
 Reglas de trabajo de siempre: sin tocar la fase 5, pruebas con cada código nuevo (las ejecuta el
 usuario), commits locales y nunca `git push`.
 
+## Decisiones tomadas (2026-10-16)
+
+1. **Contactos:** basta el login de administrador de la app para esta fase. El buscador muestra solo
+   el indicador y los tipos ("ocultos por seguridad"), nunca valores. La contraseña por contacto
+   (reautenticación del brief) sigue siendo pregunta abierta, pero ya no bloquea esta fase.
+2. **Candidato que coincide con un invitado registrado** (mismo nombre exacto): se muestra dentro de
+   ese invitado como "participación sin revisar".
+3. **Alcance por defecto:** solo revisados; Sin revisar y Ambos quedan como opciones.
+4. **Vistas:** "Por invitado" y "Por video".
+5. **Edad y alcaldía del invitado:** se quitan los filtros (y los de alcaldía del evento y tipo de
+   video) hasta que la carga masiva los llene. Ver "Filtros ocultos".
+
 ## Preguntas abiertas
 
-1. **Contactos en la primera versión:** ¿solo el indicador (propuesto) o también sus valores con
-   la contraseña del admin? Esto depende de la pregunta abierta de reautenticación del brief.
-2. **Un candidato que coincide con un invitado ya registrado** (mismo nombre exacto): ¿se muestra
-   dentro de ese invitado como "participación sin revisar" (propuesto) o como un resultado aparte?
-3. **Alcance por defecto:** ¿solo revisados (propuesto) o ambos?
-4. **Búsqueda por video:** ¿basta el filtro por título/programa/tipo dentro de la búsqueda de
-   invitados, o se quiere además una vista "por video"?
-5. **Edad y alcaldía del invitado** están casi vacías hasta que se revise: ¿se acepta que esos
-   filtros solo funcionen en revisados hasta la carga masiva (Fase 7)?
+- Comentarios del Ing. Israel al demo y si tiene una lista o agenda de contactos.
+- Si el extractor sugiere el talento (pregunta de la v6, `docs/PHASE3_PLAN.md`): de eso depende que
+  el filtro de talento sirva en "sin revisar".
 
 ## Dependencias y riesgos
 

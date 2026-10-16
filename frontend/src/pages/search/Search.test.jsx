@@ -164,10 +164,10 @@ describe("Buscador", () => {
     await screen.findByRole("link", { name: "Ana López" });
     const before = callsTo(fetchMock, "GET", "/search/guests").length;
 
-    await user.type(screen.getByLabelText(/Nombre del invitado/), "lopez");
+    await user.type(screen.getByLabelText(/Texto libre/), "lopez");
     expect(callsTo(fetchMock, "GET", "/search/guests")).toHaveLength(before);
 
-    await user.type(screen.getByLabelText(/Nombre del invitado/), "{Enter}");
+    await user.type(screen.getByLabelText(/Texto libre/), "{Enter}");
     await waitFor(() => expect(lastSearch(fetchMock).get("q")).toBe("lopez"));
   });
 
@@ -176,7 +176,7 @@ describe("Buscador", () => {
     const user = userEvent.setup();
     renderApp("/search?scope=both&q=ana&category_ids=2&has_contacts=false");
     await screen.findByRole("link", { name: "Ana López" });
-    expect(screen.getByLabelText(/Nombre del invitado/)).toHaveValue("ana");
+    expect(screen.getByLabelText(/Texto libre/)).toHaveValue("ana");
     expect(screen.getByRole("checkbox", { name: "Cantante" })).toBeChecked();
     expect(screen.getByLabelText("¿Tiene contacto?")).toHaveValue("false");
     expect(screen.getByRole("button", { name: "Filtros (3)" })).toBeInTheDocument();
@@ -188,7 +188,7 @@ describe("Buscador", () => {
       expect(q.get("q")).toBeNull();
       expect(q.getAll("category_ids")).toEqual([]);
     });
-    expect(screen.getByLabelText(/Nombre del invitado/)).toHaveValue("");
+    expect(screen.getByLabelText(/Texto libre/)).toHaveValue("");
     expect(screen.getByRole("checkbox", { name: "Cantante" })).not.toBeChecked();
   });
 

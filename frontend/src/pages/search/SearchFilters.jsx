@@ -52,12 +52,12 @@ export default function SearchFilters({ filters, onChange, onClear, catalogs, op
 
       <form className="filter-text" onSubmit={submitText} role="search">
         <label>
-          Nombre del invitado o título del video
+          Texto libre
           <input
             type="search"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Ej. López, entrevista…"
+            placeholder="Invitado, título, descripción o #hashtag"
           />
         </label>
         <button type="submit">Buscar</button>

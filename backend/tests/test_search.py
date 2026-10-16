@@ -336,3 +336,33 @@ def test_result_shape_for_a_guest_with_everything(session):
         "borough": {"id": borough.id, "name": "Coyoacán"},
         "contact_count": 0, "contact_types": [], "participations": [],
     }
+
+
+# --- texto libre: también descripción y #hashtags -------------------------------------------
+
+def test_text_also_matches_video_description_and_hashtags(session):
+    rap = _video(session, "v1", "Entrevista", description="Hoy platicamos de rap\n#RapMexicano #V2HTV")
+    cocina = _video(session, "v2", "Otra entrevista", description="Recetas de la abuela #Cocina")
+    sin_descripcion = _video(session, "v3", "Sin descripción", description=None)
+    _guest(session, "Ana", [rap])
+    _guest(session, "Beto", [cocina])
+    _guest(session, "Carla", [sin_descripcion])
+    session.commit()
+
+    assert _names(search_guests(session, q="#rapmexicano")) == ["Ana"]
+    assert _names(search_guests(session, q="rap")) == ["Ana"]
+    assert _names(search_guests(session, q="V2HTV")) == ["Ana"]
+    assert _names(search_guests(session, q="ABUELA")) == ["Beto"]
+    assert _names(search_guests(session, q="#")) == ["Ana", "Beto"]  # el # es un carácter más
+    assert _names(search_guests(session, q="entrevista")) == ["Ana", "Beto"]  # título
+    assert _names(search_guests(session, q="nada de esto")) == []
+
+
+def test_description_of_a_duplicate_copy_does_not_count(session):
+    original = _video(session, "v1", "Entrevista", description="sin hashtag")
+    copy = _video(session, "v2", "Entrevista 📱", description="#SoloEnLaCopia",
+                  possible_duplicate_of_video_id=original.id)
+    _guest(session, "Ana", [copy])
+    session.commit()
+
+    assert _names(search_guests(session, q="#SoloEnLaCopia")) == []

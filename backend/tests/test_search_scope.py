@@ -233,3 +233,14 @@ def test_pagination_over_registered_and_candidates(session):
     assert total == 10
     assert [i["full_name"] for i in page1] == [f"Invitado {n}" for n in range(4)]
     assert [i["full_name"] for i in page3] == ["Invitado 8", "Invitado 9"]
+
+
+def test_text_matches_the_description_of_the_video_of_a_candidate(session):
+    video = _video(session, "v1", "Programa", description="Invitado musical #Cumbia")
+    other = _video(session, "v2", "Otro programa", description="Sin etiquetas")
+    _candidate(session, video, "Ana Gómez")
+    _candidate(session, other, "Beto Ruiz")
+    session.commit()
+
+    assert _names(search_guests(session, scope="unreviewed", q="#cumbia")) == ["Ana Gómez"]
+    assert _names(search_guests(session, scope="unreviewed", q="etiquetas")) == ["Beto Ruiz"]

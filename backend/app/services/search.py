@@ -9,7 +9,8 @@ Un resultado por invitado, con sus participaciones. Alcance (`scope`):
 - `both`: las dos cosas, sin repetir al mismo invitado.
 
 No depende de funciones exclusivas de PostgreSQL: el nombre se compara con `normalized_name` (sin
-acentos ni mayúsculas). El título del video se compara sin importar mayúsculas pero SÍ con acentos
+acentos ni mayúsculas). El título y la descripción del video (donde van los #hashtags) se comparan
+sin importar mayúsculas pero SÍ con acentos
 (pendiente: columna normalizada si la prueba con datos reales lo pide, ver `docs/PHASE4_PLAN.md`).
 
 Los candidatos no tienen talento, edad, alcaldía ni contactos: si se filtra por alguno de esos
@@ -74,8 +75,15 @@ def _video_conditions(
     return conditions
 
 
-def _title_has(text: str):
-    return func.lower(Video.title).contains(text.casefold(), autoescape=True)
+def _video_text_has(text: str):
+    """El título o la descripción del video contienen el texto (sin importar mayúsculas). Los
+    #hashtags viven en la descripción, así que "#rap" y "rap" los encuentran. Una descripción
+    vacía (NULL) simplemente no coincide."""
+    needle = text.casefold()
+    return or_(
+        func.lower(Video.title).contains(needle, autoescape=True),
+        func.lower(Video.description).contains(needle, autoescape=True),
+    )
 
 
 def _not_copy_clause(db: Session):
@@ -168,7 +176,7 @@ def search_guests(
         if text:
             cand_filters.append(
                 StagingGuestCandidate.normalized_name.contains(key, autoescape=True)
-                | _title_has(text)
+                | _video_text_has(text)
             )
         unregistered_keys = (
             select(
@@ -202,12 +210,12 @@ def _guest_filters(
         real_title = exists().where(
             Participation.guest_id == Guest.id,
             Participation.video_id == Video.id,
-            _title_has(text),
+            _video_text_has(text),
             not_copy,
         )
         matches = [Guest.normalized_name.contains(key, autoescape=True), real_title]
         if scope != "reviewed":
-            matches.append(_pending_candidate_of_guest(not_copy, _title_has(text)))
+            matches.append(_pending_candidate_of_guest(not_copy, _video_text_has(text)))
         filters.append(or_(*matches))
 
     if category_ids:

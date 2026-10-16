@@ -24,7 +24,7 @@ from app.models.participation import Participation
 from app.models.video import Video
 from app.services.catalogs import normalize_name
 from app.services.search import (
-    DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SCOPES, SearchInputError, _not_copy_clause, _title_has,
+    DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SCOPES, SearchInputError, _not_copy_clause, _video_text_has,
     _video_conditions,
 )
 
@@ -144,7 +144,7 @@ def _slots_clause(scope, text, key, category_ids, has_contacts, contact_type_ids
 
     if not text:
         return slots(by_name=False)
-    return or_(and_(_title_has(text), slots(by_name=False)), slots(by_name=True))
+    return or_(and_(_video_text_has(text), slots(by_name=False)), slots(by_name=True))
 
 
 def _build_results(db: Session, videos: list[Video], scope: str) -> list[dict]:

@@ -256,3 +256,15 @@ def test_endpoint_validates_parameters(api_client):
     assert get("/search/videos", params={"page_size": 101}).status_code == 422
     dates = get("/search/videos", params={"published_from": "2025-02-01", "published_to": "2025-01-01"})
     assert dates.status_code == 422 and "fechas" in dates.json()["detail"]
+
+
+def test_text_matches_description_and_hashtags_of_the_video(session):
+    _guest(session, "Ana", [_video(session, "v1", "Entrevista", description="Rap en vivo #RapMexicano")])
+    _guest(session, "Beto", [_video(session, "v2", "Otro", description="Cocina #Receta")])
+    _guest(session, "Carla", [_video(session, "v3", "Sin descripción")])
+    session.commit()
+
+    assert _titles(search_videos(session, q="#rapmexicano")) == ["Entrevista"]
+    assert _titles(search_videos(session, q="receta")) == ["Otro"]
+    assert _titles(search_videos(session, q="en vivo")) == ["Entrevista"]
+    assert _titles(search_videos(session, q="zzz")) == []

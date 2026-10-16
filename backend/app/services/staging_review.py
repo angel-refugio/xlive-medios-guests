@@ -145,6 +145,10 @@ def _filter_clause(review_filter: str):
     raise ReviewInputError(msg)
 
 
+# Nombre público: la búsqueda (Fase 4) oculta también las copias de duplicados.
+duplicate_copy_clause = _duplicate_copy_clause
+
+
 def _base_filters(review_filter: str, q: str | None) -> list:
     filters = [Video.last_ingested_at.is_not(None), _filter_clause(review_filter)]
     if review_filter != "duplicates":

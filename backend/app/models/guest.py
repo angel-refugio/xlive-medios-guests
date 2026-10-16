@@ -1,9 +1,10 @@
 """Invitado y su vínculo N↔N con categorías."""
 from sqlalchemy import CheckConstraint, Column, ForeignKey, String, Table, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db.base import Base
 from app.models.catalogs import Borough, GuestCategory
+from app.services.catalogs import normalize_name
 
 guest_category_links = Table(
     "guest_category_links",
@@ -25,6 +26,9 @@ class Guest(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     full_name: Mapped[str] = mapped_column(String(255))
+    # Se llena solo al asignar `full_name` (ver `_sync_normalized_name`): base de la búsqueda sin
+    # acentos ni mayúsculas, que funciona igual en PostgreSQL y SQLite.
+    normalized_name: Mapped[str] = mapped_column(String(255), default="", server_default="")
     organization: Mapped[str | None] = mapped_column(String(255))
     role: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(Text)
@@ -41,3 +45,8 @@ class Guest(Base):
     participations: Mapped[list["Participation"]] = relationship(  # noqa: F821
         back_populates="guest", cascade="all, delete-orphan", passive_deletes=True
     )
+
+    @validates("full_name")
+    def _sync_normalized_name(self, _key: str, value: str) -> str:
+        self.normalized_name = normalize_name(value)
+        return value

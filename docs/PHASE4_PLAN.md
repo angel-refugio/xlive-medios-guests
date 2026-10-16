@@ -1,9 +1,14 @@
 # Plan — Fase 4: Buscador y filtros
 
-**Estado: fase activa desde 2026-10-12 (plan con las 5 preguntas respondidas el 2026-10-16, sin codificar; hay un demo de la pantalla para que el Ing. Israel comente).** La fase 3 quedó completada
-con la nota de la v6 pendiente (ver `docs/PHASE3_PLAN.md`). Antes de codificar falta el visto bueno del
-usuario y los comentarios del Ing. al demo. Este plan sale de `PROJECT_BRIEF.md` (Fase 4, FR-010), de lo hablado el
-2026-10-12 y 2026-10-16 y de lo que ya existe en el código. Las decisiones están en "Decisiones tomadas".
+**Estado: completada el 2026-10-16.** Migraciones 0011 a 0013 aplicadas a PostgreSQL y verificadas con los datos reales (180 videos, 40 invitados, 138 candidatos pendientes): `normalized_name` correcto en todos los registros, los conteos de la búsqueda coinciden con la BD (40 invitados; 9 con contactos) y las búsquedas tardan menos de 0.3 s. Pruebas: backend 800, frontend 188. Quedan fuera de la fase, y se anotan para después: ver la pantalla en un navegador real (filtros fijos y panel de celular; las pruebas no aplican CSS), los comentarios del Ing. Israel al demo, y la ventana de detalle de invitado y video (opcional). La fase 3 quedó completada con la nota de la v6 pendiente (ver `docs/PHASE3_PLAN.md`). Este plan sale de `PROJECT_BRIEF.md` (Fase 4, FR-010), de lo hablado el 2026-10-12 y 2026-10-16 y de lo que ya existe en el código. Las decisiones están en "Decisiones tomadas".
+
+### Avance
+1. Búsqueda de invitados revisados (`app/services/search.py`, migración 0011) — hecho.
+2. Alcance no revisados / ambos (migración 0012) — hecho.
+3. `GET /search/guests` — hecho.
+4. Pantalla "Buscar" (filtros fijos, panel en celular, vistas "Por invitado" y "Por video") — hecho. Para la vista por video se agregó `GET /search/videos` (no estaba en el plan). La ventana de detalle quedó fuera: la tarjeta enlaza a la ficha del invitado y al detalle del video que ya existen.
+5. Búsqueda por texto en los selectores de 200 — hecho como parámetro `q` de `GET /guests` y `GET /videos` (en lugar de un endpoint aparte); se aplicó en participaciones, cola de contactos y "Parte de otro video".
+6. Cierre — docs, índices de rendimiento (migración 0013) y verificación con la BD real — hecho. Con datos sintéticos de 3,500 videos las búsquedas pasaron de 3–11 s a menos de 0.1 s (SQLite); con los datos reales en PostgreSQL tardan menos de 0.3 s.
 
 ## Objetivo
 

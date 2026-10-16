@@ -137,6 +137,8 @@ desde Catálogos → Programas con `PUT /program-hosts/{program_id}` (reemplaza 
 - Solo `full_name` es obligatorio. Edad, alcaldía, organización, rol y notas son opcionales.
 - `approx_age` guarda edad aproximada (búsqueda por rangos), `CHECK approx_age >= 0`.
 - `borough_id` = alcaldía donde vive el invitado (opcional).
+- `normalized_name` (Fase 4, migración `0011`): el nombre sin acentos, en minúsculas y con espacios
+  colapsados. Lo llena el modelo al asignar `full_name`; sirve para buscar sin depender de PostgreSQL.
 
 ### guest_category_links
 Relación N↔N Guest–GuestCategory. Clave primaria compuesta (`guest_id`, `category_id`), por lo que no se repite la misma categoría. Un invitado puede tener cero categorías.
@@ -152,6 +154,11 @@ Relación N↔N Guest–GuestCategory. Clave primaria compuesta (`guest_id`, `ca
   `validated` / `rejected`, por defecto `validated`); único por invitado + tipo + valor normalizado.
   `verified` y `source = video_description` se conservan por compatibilidad. El patrocinador y el
   mánager son relación del contacto, no tipo. Detalle en la adenda de contactos de `PHASE3_PLAN.md`.
+- **Índices del buscador** (Fase 4, migración `0013`): `guests.normalized_name`,
+  `participations.video_id`, `videos.possible_duplicate_of_video_id`, `contacts.guest_id`,
+  `staging_guest_candidates.video_id` y `staging_guest_candidates.normalized_name`.
+- **`staging_guest_candidates.normalized_name`** (Fase 4, migración `0012`): igual que en `guests`,
+  para agrupar los candidatos por nombre y compararlos con los invitados registrados.
 - **`contact_relationships`**: catálogo igual a los demás (`name` único, `is_active`).
 - **Staging**: `staging_contact_candidates` suma `normalized_value`, `relationship_name`, `evidence`,
   `doubtful` / `doubtful_reason`, `guest_name` y `possible_guest_name`; los tres tipos de candidato

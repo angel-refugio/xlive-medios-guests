@@ -1,6 +1,6 @@
 # Arquitectura — X Live Medios
 
-Documento vivo (actualizado al cierre de la Fase 3). Fuente de requisitos: `PROJECT_BRIEF.md`.
+Documento vivo (actualizado al cierre de la Fase 4). Fuente de requisitos: `PROJECT_BRIEF.md`.
 
 ## Estilo
 Monolito modular: un backend FastAPI, una base PostgreSQL y un frontend React.
@@ -68,9 +68,36 @@ docker-compose.yml   PostgreSQL + pgAdmin
   filtrables por `?status=pending|accepted|rejected` (`pending` por defecto). `POST .../accept`
   y `POST .../reject` cierran el candidato; un candidato ya revisado da 409 si se vuelve a
   aceptar o rechazar. Los candidatos nunca se borran, solo cambian de estado.
+- **Búsqueda por texto en los listados** (Fase 4): `GET /guests?q=` (nombre, sin acentos ni mayúsculas)
+  y `GET /videos?q=` (título o ID de YouTube) sirven a los selectores de la app.
 - **Errores**: 401 sin sesión, 403 sin permiso, 404 no existe, 409 duplicado, 422 dato inválido o
   referencia inexistente/desactivada; el `detail` es un mensaje legible en español.
 - **Videos**: `source` distingue los cargados a mano (`manual`) de los de la ingesta (`youtube`).
+
+## Buscador (Fase 4)
+Solo lectura, pensado para que la Fase 5 lo reutilice al exportar. Plan y decisiones: `docs/PHASE4_PLAN.md`.
+- **Endpoints**: `GET /search/guests` (un resultado por invitado, con sus participaciones) y
+  `GET /search/videos` (un resultado por video, con sus invitados). Mismos filtros: `scope`, `q`,
+  `category_ids`, `program_ids`, `has_contacts`, `contact_type_ids`, `published_from`/`published_to`;
+  la API también acepta edad, alcaldías, tipo de video y video, aunque la pantalla no los muestra aún
+  (0 datos). Varias opciones de un mismo filtro = "cualquiera"; filtros distintos se combinan con "y".
+- **Alcance** (`scope`): `reviewed` (por defecto, solo invitados registrados), `unreviewed` (candidatos
+  pendientes de la IA, agrupados por nombre) o `both`. Un candidato con el nombre de un invitado
+  registrado NO es otro resultado: sale dentro de ese invitado como participación `reviewed: false`.
+  Los candidatos sin registrar no tienen talento, edad, alcaldía ni contactos, así que esos filtros los dejan fuera.
+- **Sin acentos y portable**: `guests.normalized_name` y `staging_guest_candidates.normalized_name`
+  (`normalize_name`, llenadas por el modelo y rellenadas por las migraciones 0011 y 0012) permiten
+  buscar "lopez" y encontrar "López" igual en PostgreSQL y SQLite. El título del video se compara
+  sin importar mayúsculas pero con acentos (límite conocido).
+- **Contactos protegidos**: la búsqueda solo devuelve cuántos contactos tiene un invitado y de qué tipos;
+  nunca sus valores, y no los busca.
+- **Copias de duplicados (📱)**: no aparecen. Sus ids se calculan una vez por consulta
+  (`_not_copy_clause`) en lugar de evaluar la regla por cada fila.
+- **Rendimiento**: la migración 0013 agrega los índices que usan las subconsultas. Con datos sintéticos
+  (3,500 videos, 1,500 invitados, 6,000 candidatos, SQLite) las búsquedas pasaron de 3–11 s a menos de 0.1 s.
+- **Frontend** (`pages/search/`): filtros en la URL, panel fijo en pantallas grandes y panel "Filtros"
+  en celular; vistas "Por invitado" y "Por video". Código: `services/search.py`, `services/search_videos.py`,
+  `api/search.py`, `schemas/search.py`.
 
 ## Ingesta con IA (Fase 3)
 Pipeline por video, sin transcripción (solo título y descripción), disparado a demanda (`app.services.pipeline.run_batch`) desde la app o un script — todavía sin ninguno de los dos, la fase 3 dejó el orquestador listo pero no su disparador:

@@ -16,11 +16,17 @@ reglas de trabajo en `CLAUDE.md`.
   (FR-011, se dispara a demanda); aviso de privacidad (LFPDPPP) pendiente con el dueño del
   canal antes de la carga histórica masiva de la Fase 7.
 
+- Fase 4 (Buscador y filtros): ver `docs/PHASE4_PLAN.md`. La pantalla **Buscar** encuentra invitados
+  (o videos) por texto, talento, programa, contacto y fechas, entre los revisados, los sin revisar
+  (propuestas de la IA) o ambos. Los contactos solo se indican, no se muestran. Los selectores de
+  invitado y video tienen búsqueda por texto. Completada el 2026-10-16 (migraciones 0011 a 0013);
+  quedan opcionales la ventana de detalle y los comentarios del Ing. al demo.
+
 ## Estructura
 ```
 backend/    FastAPI + SQLAlchemy + Alembic (ver docs/ARCHITECTURE.md)
 frontend/   React (Vite) + Vitest
-docs/       ARCHITECTURE.md, DATA_MODEL.md, PHASE2_PLAN.md, PHASE3_PLAN.md
+docs/       ARCHITECTURE.md, DATA_MODEL.md, PHASE2_PLAN.md, PHASE3_PLAN.md, PHASE4_PLAN.md
 docker-compose.yml   PostgreSQL + pgAdmin
 ```
 
@@ -84,8 +90,8 @@ antes), los listados grandes se paginan (50 por defecto, máximo 200) y los cat�
 lugar de borrarse.
 
 ## Limitaciones conocidas (se resuelven en fases posteriores)
-- Sin búsqueda por texto ni filtros avanzados (Fase 4). Las listas para elegir invitado o video en
-  participaciones muestran los primeros 200 registros.
+- El buscador no filtra por edad, alcaldía ni tipo de video (sin datos todavía; se agregan cuando la
+  carga masiva los llene). El título del video se busca con acentos.
 - Fusionar categorías (FR-004) quedó sin hacer.
 - Sin exportación (Fase 5) ni seguimiento de re-contacto (Fase 6).
 - Ingesta sin disparador automático/periódico (FR-011): solo el botón manual de Staging Review,

@@ -7,9 +7,10 @@ la app (paso 7, todavía sin implementar). Reglas de contenido: ver docs/PHASE3_
 from datetime import datetime
 
 from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db.base import Base
+from app.services.catalogs import normalize_name
 
 _CONFIDENCE_RANGE = "{col} >= 0 AND {col} <= 1"
 _EXTRACTION_METHOD_VALUES = "extraction_method IN ('regex', 'llm')"
@@ -82,6 +83,8 @@ class StagingGuestCandidate(Base):
     )
 
     extracted_name: Mapped[str] = mapped_column(String(255))
+    # Se llena solo al asignar `extracted_name`; permite buscar y agrupar sin acentos ni mayúsculas.
+    normalized_name: Mapped[str] = mapped_column(String(255), default="", server_default="")
     # Señales objetivas usadas para el ajuste de confianza (regla del pipeline).
     found_in_title: Mapped[bool]
     found_in_description: Mapped[bool]
@@ -111,6 +114,11 @@ class StagingGuestCandidate(Base):
     contacts: Mapped[list["StagingContactCandidate"]] = relationship(
         back_populates="guest_candidate"
     )
+
+    @validates("extracted_name")
+    def _sync_normalized_name(self, _key: str, value: str) -> str:
+        self.normalized_name = normalize_name(value)
+        return value
 
 
 class StagingContactCandidate(Base):

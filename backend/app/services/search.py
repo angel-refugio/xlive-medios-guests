@@ -1,22 +1,32 @@
-"""Búsqueda de invitados revisados (Fase 4, paso 1). Solo lectura.
+"""Búsqueda de invitados (Fase 4, pasos 1 y 2). Solo lectura.
 
-Un resultado por invitado, con sus participaciones. No depende de funciones exclusivas de
-PostgreSQL: el nombre se compara con `guests.normalized_name` (sin acentos ni mayúsculas). El título
-del video se compara sin importar mayúsculas pero SÍ con acentos (pendiente: columna normalizada
-si la prueba con datos reales lo pide, ver `docs/PHASE4_PLAN.md`).
+Un resultado por invitado, con sus participaciones. Alcance (`scope`):
+- `reviewed` (por defecto): invitados registrados (`guests`) y sus participaciones confirmadas.
+- `unreviewed`: lo que la IA propuso y nadie ha revisado (candidatos `pending` de
+  `staging_guest_candidates`), agrupado por nombre normalizado. Si el nombre coincide con un
+  invitado ya registrado, NO es un resultado aparte: aparece dentro de ese invitado como
+  participación sin revisar (`reviewed: False`).
+- `both`: las dos cosas, sin repetir al mismo invitado.
 
-Los contactos solo se cuentan: nunca se devuelven ni se buscan sus valores (contactos protegidos).
-Las copias de videos duplicados (📱) no aparecen en las participaciones.
+No depende de funciones exclusivas de PostgreSQL: el nombre se compara con `normalized_name` (sin
+acentos ni mayúsculas). El título del video se compara sin importar mayúsculas pero SÍ con acentos
+(pendiente: columna normalizada si la prueba con datos reales lo pide, ver `docs/PHASE4_PLAN.md`).
+
+Los candidatos no tienen talento, edad, alcaldía ni contactos: si se filtra por alguno de esos
+datos, los candidatos sin registrar quedan fuera del resultado. Los contactos solo se cuentan:
+nunca se devuelven ni se buscan sus valores (contactos protegidos). Las copias de videos
+duplicados (📱) no aparecen en las participaciones.
 """
 import logging
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import Integer, cast, exists, func, null, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from app.models.catalogs import ContactType
 from app.models.contact import Contact
 from app.models.guest import Guest, guest_category_links
+from app.models.ingestion import StagingGuestCandidate
 from app.models.participation import Participation
 from app.models.video import Video
 from app.services.catalogs import normalize_name
@@ -26,10 +36,11 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+SCOPES = ("reviewed", "unreviewed", "both")
 
 
 class SearchInputError(ValueError):
-    """Parámetros de búsqueda inválidos (rango al revés, etc.)."""
+    """Parámetros de búsqueda inválidos (rango al revés, alcance desconocido, etc.)."""
 
 
 def _video_conditions(
@@ -63,9 +74,25 @@ def _video_conditions(
     return conditions
 
 
+def _title_has(text: str):
+    return func.lower(Video.title).contains(text.casefold(), autoescape=True)
+
+
+def _pending_candidate_of_guest(*conditions):
+    """Existe un candidato pendiente con el nombre del invitado, en un video que no es copia."""
+    return exists().where(
+        StagingGuestCandidate.normalized_name == Guest.normalized_name,
+        StagingGuestCandidate.status == "pending",
+        StagingGuestCandidate.video_id == Video.id,
+        ~duplicate_copy_clause(),
+        *conditions,
+    )
+
+
 def search_guests(
     db: Session,
     *,
+    scope: str = "reviewed",
     q: str | None = None,
     category_ids: list[int] | None = None,
     program_ids: list[int] | None = None,
@@ -83,8 +110,12 @@ def search_guests(
     page: int = 1,
     page_size: int = DEFAULT_PAGE_SIZE,
 ) -> tuple[list[dict], int]:
-    """Invitados revisados que cumplen TODOS los filtros dados (dentro de un filtro de varias
-    opciones basta con una). Devuelve (resultados de la página, total)."""
+    """Invitados que cumplen TODOS los filtros dados (dentro de un filtro de varias opciones basta
+    con una). Devuelve (resultados de la página, total)."""
+    if scope not in SCOPES:
+        msg = f"Alcance desconocido: {scope!r} (usa {', '.join(SCOPES)})"
+        logger.warning("[app.services.search.search_guests] %s", msg)
+        raise SearchInputError(msg)
     if age_min is not None and age_max is not None and age_min > age_max:
         msg = f"El rango de edad está al revés: {age_min} > {age_max}"
         logger.warning("[app.services.search.search_guests] %s", msg)
@@ -99,18 +130,74 @@ def search_guests(
     video_conds = _video_conditions(
         program_ids, video_type_ids, event_borough_ids, video_id, published_from, published_to
     )
-    filters = []
-
     text = (q or "").strip()
+    key = normalize_name(text) if text else ""
+    with_candidates = scope != "reviewed"
+
+    guest_filters = _guest_filters(
+        scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
+        contact_type_ids, video_conds,
+    )
+    guest_keys = select(
+        Guest.normalized_name.label("sort_key"), Guest.id.label("guest_id")
+    ).where(*guest_filters)
+
+    # Candidatos sin invitado registrado: no tienen talento, edad, alcaldía ni contactos.
+    candidates_apply = with_candidates and not (
+        category_ids or age_min is not None or age_max is not None or borough_id is not None
+        or contact_type_ids or has_contacts is True
+    )
+    if candidates_apply:
+        cand_filters = [
+            StagingGuestCandidate.status == "pending",
+            ~duplicate_copy_clause(),
+            ~exists().where(Guest.normalized_name == StagingGuestCandidate.normalized_name),
+            *video_conds,
+        ]
+        if text:
+            cand_filters.append(
+                StagingGuestCandidate.normalized_name.contains(key, autoescape=True)
+                | _title_has(text)
+            )
+        unregistered_keys = (
+            select(
+                StagingGuestCandidate.normalized_name.label("sort_key"),
+                cast(null(), Integer).label("guest_id"),
+            )
+            .join(Video, Video.id == StagingGuestCandidate.video_id)
+            .where(*cand_filters)
+            .group_by(StagingGuestCandidate.normalized_name)
+        )
+        keys = union_all(guest_keys, unregistered_keys).subquery()
+    else:
+        keys = guest_keys.subquery()
+
+    total = db.execute(select(func.count()).select_from(keys)).scalar_one()
+    page_rows = db.execute(
+        select(keys.c.sort_key, keys.c.guest_id)
+        .order_by(keys.c.sort_key, keys.c.guest_id)
+        .limit(page_size).offset((page - 1) * page_size)
+    ).all()
+    return _build_results(db, page_rows, scope, video_conds), total
+
+
+def _guest_filters(
+    scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
+    contact_type_ids, video_conds,
+) -> list:
+    """Condiciones sobre `guests` para el alcance dado."""
+    filters = []
     if text:
-        key = normalize_name(text)
-        title_match = exists().where(
+        real_title = exists().where(
             Participation.guest_id == Guest.id,
             Participation.video_id == Video.id,
-            func.lower(Video.title).contains(text.casefold(), autoescape=True),
+            _title_has(text),
             ~duplicate_copy_clause(),
         )
-        filters.append(Guest.normalized_name.contains(key, autoescape=True) | title_match)
+        matches = [Guest.normalized_name.contains(key, autoescape=True), real_title]
+        if scope != "reviewed":
+            matches.append(_pending_candidate_of_guest(_title_has(text)))
+        filters.append(or_(*matches))
 
     if category_ids:
         filters.append(exists().where(
@@ -124,13 +211,19 @@ def search_guests(
     if borough_id is not None:
         filters.append(Guest.borough_id == borough_id)
 
-    if video_conds:
-        filters.append(exists().where(
-            Participation.guest_id == Guest.id,
-            Participation.video_id == Video.id,
-            ~duplicate_copy_clause(),
-            *video_conds,
-        ))
+    real = exists().where(
+        Participation.guest_id == Guest.id,
+        Participation.video_id == Video.id,
+        ~duplicate_copy_clause(),
+        *video_conds,
+    )
+    if scope == "reviewed":
+        if video_conds:
+            filters.append(real)
+    elif scope == "unreviewed":
+        filters.append(_pending_candidate_of_guest(*video_conds))
+    elif video_conds:  # both
+        filters.append(or_(real, _pending_candidate_of_guest(*video_conds)))
 
     live_contact = Contact.status != "rejected"
     if has_contacts is True:
@@ -141,60 +234,119 @@ def search_guests(
         filters.append(exists().where(
             Contact.guest_id == Guest.id, live_contact, Contact.contact_type_id.in_(contact_type_ids)
         ))
-
-    total = db.execute(select(func.count(Guest.id)).where(*filters)).scalar_one()
-    guests = list(db.execute(
-        select(Guest).where(*filters)
-        .order_by(Guest.normalized_name, Guest.id)
-        .limit(page_size).offset((page - 1) * page_size)
-    ).scalars())
-    return _build_results(db, guests, video_conds), total
+    return filters
 
 
-def _build_results(db: Session, guests: list[Guest], video_conds: list) -> list[dict]:
-    """Arma cada resultado con categorías, conteo/tipos de contacto y participaciones."""
-    ids = [g.id for g in guests]
-    if not ids:
-        return []
+def _participation(video: Video, reviewed: bool) -> dict:
+    return {
+        "video_id": video.id,
+        "youtube_video_id": video.youtube_video_id,
+        "title": video.title,
+        "published_at": video.published_at,
+        "program": video.program.name if video.program else None,
+        "video_type": video.video_type.name if video.video_type else None,
+        "event_borough": video.event_borough.name if video.event_borough else None,
+        "reviewed": reviewed,
+    }
 
-    participations: dict[int, list[dict]] = {i: [] for i in ids}
-    rows = db.execute(
-        select(Participation.guest_id, Video)
-        .join(Video, Video.id == Participation.video_id)
-        .where(Participation.guest_id.in_(ids), ~duplicate_copy_clause(), *video_conds)
-        .order_by(Video.published_at.is_(None), Video.published_at.desc(), Video.id.desc())
-    )
-    for guest_id, video in rows:
-        participations[guest_id].append({
-            "video_id": video.id,
-            "youtube_video_id": video.youtube_video_id,
-            "title": video.title,
-            "published_at": video.published_at,
-            "program": video.program.name if video.program else None,
-            "video_type": video.video_type.name if video.video_type else None,
-            "event_borough": video.event_borough.name if video.event_borough else None,
-        })
 
-    contact_types: dict[int, dict[str, int]] = {i: {} for i in ids}
-    for guest_id, type_name, count in db.execute(
-        select(Contact.guest_id, ContactType.name, func.count(Contact.id))
-        .join(ContactType, ContactType.id == Contact.contact_type_id)
-        .where(Contact.guest_id.in_(ids), Contact.status != "rejected")
-        .group_by(Contact.guest_id, ContactType.name)
-    ):
-        contact_types[guest_id][type_name] = count
+def _newest_first(items: list[dict]) -> list[dict]:
+    """Más reciente primero; los videos sin fecha al final (igual en PostgreSQL y SQLite)."""
+    by_id = sorted(items, key=lambda p: p["video_id"], reverse=True)
+    dated = sorted((p for p in by_id if p["published_at"] is not None),
+                   key=lambda p: p["published_at"], reverse=True)
+    return dated + [p for p in by_id if p["published_at"] is None]
 
-    return [
-        {
-            "id": g.id,
-            "full_name": g.full_name,
-            "status": "reviewed",
-            "categories": [{"id": c.id, "name": c.name} for c in g.categories],
-            "approx_age": g.approx_age,
-            "borough": {"id": g.borough.id, "name": g.borough.name} if g.borough else None,
-            "contact_count": sum(contact_types[g.id].values()),
-            "contact_types": sorted(contact_types[g.id]),
-            "participations": participations[g.id],
-        }
-        for g in guests
-    ]
+
+def _build_results(db: Session, page_rows: list, scope: str, video_conds: list) -> list[dict]:
+    """Arma cada resultado de la página: invitados registrados y candidatos sin registrar."""
+    guest_ids = [gid for _key, gid in page_rows if gid is not None]
+    guests = {
+        g.id: g for g in db.execute(select(Guest).where(Guest.id.in_(guest_ids))).scalars()
+    } if guest_ids else {}
+
+    participations: dict[int, list[dict]] = {gid: [] for gid in guest_ids}
+    if guest_ids and scope != "unreviewed":
+        for guest_id, video in db.execute(
+            select(Participation.guest_id, Video)
+            .join(Video, Video.id == Participation.video_id)
+            .where(Participation.guest_id.in_(guest_ids), ~duplicate_copy_clause(), *video_conds)
+        ):
+            participations[guest_id].append(_participation(video, reviewed=True))
+
+    # Candidatos pendientes: de los invitados registrados (participación sin revisar) y de los
+    # nombres sin registrar de la página.
+    keys_to_guest_ids: dict[str, list[int]] = {}
+    for gid in guest_ids:
+        keys_to_guest_ids.setdefault(guests[gid].normalized_name, []).append(gid)
+    unregistered_keys = [k for k, gid in page_rows if gid is None]
+    pending_by_key: dict[str, dict[int, tuple[Video, float]]] = {}
+    names_by_key: dict[str, tuple[float, str]] = {}
+    wanted = set(unregistered_keys) | (set(keys_to_guest_ids) if scope != "reviewed" else set())
+    if wanted:
+        for cand_key, name, confidence, video in db.execute(
+            select(
+                StagingGuestCandidate.normalized_name, StagingGuestCandidate.extracted_name,
+                StagingGuestCandidate.adjusted_confidence, Video,
+            )
+            .join(Video, Video.id == StagingGuestCandidate.video_id)
+            .where(
+                StagingGuestCandidate.normalized_name.in_(wanted),
+                StagingGuestCandidate.status == "pending",
+                ~duplicate_copy_clause(),
+                *video_conds,
+            )
+            .order_by(StagingGuestCandidate.adjusted_confidence.desc(), StagingGuestCandidate.id)
+        ):
+            pending_by_key.setdefault(cand_key, {}).setdefault(video.id, (video, confidence))
+            if cand_key not in names_by_key or confidence > names_by_key[cand_key][0]:
+                names_by_key[cand_key] = (confidence, name)
+
+    for cand_key, gids in keys_to_guest_ids.items():
+        for gid in gids:
+            seen = {p["video_id"] for p in participations[gid]}
+            for video_id, (video, _conf) in pending_by_key.get(cand_key, {}).items():
+                if video_id not in seen:
+                    participations[gid].append(_participation(video, reviewed=False))
+
+    contact_types: dict[int, dict[str, int]] = {gid: {} for gid in guest_ids}
+    if guest_ids:
+        for guest_id, type_name, count in db.execute(
+            select(Contact.guest_id, ContactType.name, func.count(Contact.id))
+            .join(ContactType, ContactType.id == Contact.contact_type_id)
+            .where(Contact.guest_id.in_(guest_ids), Contact.status != "rejected")
+            .group_by(Contact.guest_id, ContactType.name)
+        ):
+            contact_types[guest_id][type_name] = count
+
+    results = []
+    for row_key, gid in page_rows:
+        if gid is not None:
+            g = guests[gid]
+            results.append({
+                "id": g.id,
+                "full_name": g.full_name,
+                "status": "reviewed",
+                "categories": [{"id": c.id, "name": c.name} for c in g.categories],
+                "approx_age": g.approx_age,
+                "borough": {"id": g.borough.id, "name": g.borough.name} if g.borough else None,
+                "contact_count": sum(contact_types[gid].values()),
+                "contact_types": sorted(contact_types[gid]),
+                "participations": _newest_first(participations[gid]),
+            })
+        else:
+            results.append({
+                "id": None,
+                "full_name": names_by_key[row_key][1],
+                "status": "unreviewed",
+                "categories": [],
+                "approx_age": None,
+                "borough": None,
+                "contact_count": 0,
+                "contact_types": [],
+                "participations": _newest_first([
+                    _participation(video, reviewed=False)
+                    for video, _conf in pending_by_key[row_key].values()
+                ]),
+            })
+    return results

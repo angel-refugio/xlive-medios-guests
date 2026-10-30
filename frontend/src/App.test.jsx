@@ -134,7 +134,7 @@ describe("layout", () => {
     renderApp("/guests");
     const brand = await screen.findByRole("link", { name: "X Live Medios (inicio)" });
     expect(brand).toHaveAttribute("href", "/search");
-    expect(brand.querySelector("img")).toHaveAttribute("src", "/logo-xlive.png");
+    expect(brand.querySelector("img")).toHaveAttribute("src", "/logo-xlive-transparente.png");
     expect(brand).toHaveTextContent("XLIVEMEDIOS");
     await user.click(brand);
     expect(await screen.findByRole("heading", { name: "Buscar" })).toBeInTheDocument();

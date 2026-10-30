@@ -10,11 +10,11 @@ const LINKS = [
   { to: "/staging", label: "Staging Review" },
 ];
 
-// Logo (frontend/public/logo-xlive.png) + nombre en HTML; todo el bloque lleva a la pantalla principal.
+// Logo (frontend/public/logo-xlive-transparente.png) + nombre en HTML; todo el bloque lleva a la pantalla principal.
 function Brand({ onNavigate }) {
   return (
     <Link to="/search" className="brand" aria-label="X Live Medios (inicio)" onClick={onNavigate}>
-      <img className="brand-logo" src="/logo-xlive.png" alt="" />
+      <img className="brand-logo" src="/logo-xlive-transparente.png" alt="" />
       <span className="brand-text" aria-hidden="true">
         <span className="brand-main">X</span>
         <span className="brand-main">LIVE</span>

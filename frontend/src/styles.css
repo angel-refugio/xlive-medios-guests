@@ -40,7 +40,9 @@ body {
     radial-gradient(980px 680px at 12% 12%, rgba(55, 147, 197, 0.17), transparent 62%),
     radial-gradient(1100px 740px at 52% 108%, rgba(156, 202, 82, 0.08), transparent 62%),
     linear-gradient(180deg, #111429 0%, #0b1023 42%, #070914 100%);
-  background-attachment: fixed;
+  background-repeat: no-repeat;
+  min-height: 100vh;
+  min-height: 100dvh;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
@@ -138,14 +140,17 @@ button:disabled {
 /* Login */
 .login {
   min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: 1rem;
+  padding: 1.25rem;
 }
 
 .card {
   width: 100%;
-  max-width: 360px;
+  max-width: 420px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -1451,4 +1456,80 @@ pre {
   background: rgba(255, 92, 92, 0.12);
   border-color: var(--danger);
   color: var(--danger);
+}
+
+/* Fondo fijo solo con ratón: en celulares "fixed" deja el degradado cortado a media pantalla */
+html {
+  background: #070914;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  body {
+    background-attachment: fixed;
+  }
+}
+
+.card {
+  box-sizing: border-box;
+}
+
+/* Controles segmentados: una cápsula con las opciones de igual ancho; la activa en magenta */
+.scope-buttons {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0;
+  padding: 3px;
+  margin-bottom: 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.scope-buttons button {
+  flex: 1 1 0;
+  padding: 0.4rem 1.1rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scope-buttons button:hover:not(:disabled):not([aria-pressed="true"]) {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.scope-buttons button[aria-pressed="true"] {
+  background: var(--primary);
+  color: #fff;
+}
+
+.scope-note {
+  margin-top: -0.25rem;
+}
+
+/* Celular: filtros a todo el ancho y encabezado de Buscar en dos filas */
+@media (max-width: 600px) {
+  .scope-buttons {
+    width: 100%;
+  }
+
+  .scope-buttons button {
+    padding: 0.32rem 0.25rem;
+    font-size: 0.82rem;
+  }
+
+  .search-page .page-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.5rem;
+  }
+
+  .search-page .page-actions {
+    justify-content: flex-end;
+  }
 }

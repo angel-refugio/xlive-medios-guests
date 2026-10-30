@@ -10,6 +10,8 @@ export default defineConfig({
   server: {
     port: 5180,
     strictPort: true,
+    // Dominios de ngrok: solo para enseñar el sistema unos minutos desde el celular.
+    allowedHosts: [".ngrok-free.app", ".ngrok-free.dev", ".ngrok.app", ".ngrok.io"],
     proxy: {
       "/api": {
         target: backend,

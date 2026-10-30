@@ -1,6 +1,6 @@
 # Plan — Lote de prueba de 30 videos (antes de la carga histórica, Fase 7)
 
-**Estado: plan, sin ejecutar.** Lo ejecuta el usuario (CLAUDE.md: yo no corro la extracción ni el comando de Claude Code); yo escribo el código y las pruebas que falten y reviso los resultados con él.
+**Estado: ensayo ejecutado el 2026-10-30 con 5 lotes de 30 (150 videos nuevos), sin revisar.** El usuario autorizó a Claude a ejecutarlo esa vez y a decidir, con su criterio, si seguía después del primer lote. Ver «Resultados del ensayo» al final. Las piezas de código del plan (sync, cohortes, reporte, deshacer y orden única) están hechas y probadas.
 
 ## Objetivo
 
@@ -78,3 +78,42 @@ La extracción se puede automatizar; revisar no. Con el tiempo medido por video,
 2. ¿La muestra es aleatoria nueva (recomendado) o prefieres los videos pendientes que ya están en la BD?
 3. ¿Quién revisa los 30 y cuándo? (El cronómetro es parte de la medición.)
 4. Tipos de video (entrevista, evento, podcast…): hoy 0 de 180 tienen tipo y el catálogo solo trae "Entrevista"; definirlos antes permite probar también su clasificación.
+
+## Resultados del ensayo (2026-10-30)
+
+**Qué se hizo.** Con `python -m scripts.carga` se corrió el lote 1 (prueba corta de 5 + 25) y, tras auditarlo, los lotes 2 a 5
+(`--edge 3`): 150 videos nuevos y distintos, instrucciones v6 (borrador), catálogos reales de la app. Todo quedó como candidato
+**pendiente**: se ve y se exporta en Buscar («Sin revisar» y «Ambos») y está en Staging Review. Respaldo previo de cada lote en
+`backend/data/backups/pre_lote30_<n>_*.sql`; etiqueta de Git `estable-pre-lote30` para volver al código anterior.
+
+**Criterio del lote 1 (fijado antes de mirar los resultados):** todos los videos con resultado y sin fallos de formato; ningún nombre ni
+contacto inventado; el talento, solo con evidencia literal; los invitados plausibles en cerca del 90 %; los programas del catálogo bien asignados.
+Se cumplió, así que se siguió con los otros cuatro lotes.
+
+| Dato | Resultado |
+|---|---|
+| Videos con resultado | 150 de 150, sin lotes fallidos ni reintentos |
+| Candidatos de invitado | 172 (todos pendientes); en el lote 1, 39 de los que unos 2 eran dudosos (≈ 95 % plausible) |
+| Nombres propuestos sin rastro en el texto | 4 de 225, y los 4 son conductores del catálogo (inferidos por la serie), ninguno es invitado |
+| Nombres que vienen de un hashtag (`#PACOHUERTA`) | 27 |
+| Programa del catálogo asignado | 71 videos; 46 nombres de programa nuevos propuestos |
+| Contactos candidatos | 18 (todos dudosos); ninguno inventado: salen de la regex sobre el texto |
+| Talento propuesto | 2, ambos con evidencia literal (la v6 no inventa, pero casi no hay talento en el texto) |
+| Pares de duplicados 📱 | 1 |
+| Videos de 2020 y 2021 | 40 de 150 (27 %) |
+| Extracción | 23 llamadas, 168,515 tokens de entrada (casi todo en caché) y 40,448 de salida; costo de referencia 0.70 USD; unos 259 s en total |
+
+**Lo que dice sobre la carga masiva (~3,200 videos nuevos en el canal):**
+- **Costo y tiempo de extracción: bajos.** 0.0047 USD y 1.7 s por video: unos 100 minutos y 16 USD de referencia para 3,500 (la suscripción no cobra por token, pero tiene cuota).
+- **El cuello de botella es la revisión humana**, que en este ensayo NO se midió (falta el cronómetro de `--review-minutes`). Con 1 minuto por video son unas 58 h; con 1.5, unas 88 h.
+- **Casi no hay contactos ni talento en el texto de YouTube** (18 contactos y 2 talentos en 150 videos): esos datos hay que capturarlos con el equipo, no extraerlos.
+
+**Hallazgos a resolver antes de la Fase 7:**
+1. **`import` reimporta toda la carpeta `pilot_v6_db` en cada tanda** (en el lote 5 reimportó los 150). Es seguro (respeta lo revisado) pero crece con la escala: conviene importar solo los lotes de la cohorte.
+2. **Programas repetidos con variantes** entre los 46 nuevos: «Moto Alerta TV» y «Moto Alerfta TV», «Estrellas» frente a «Con Las Estrellas», «Musica Expansiva». Hay que crear en el catálogo los programas reales antes de la carga masiva, para que la v6 los asigne con el nombre exacto.
+3. **Conductores del catálogo agregados por la serie** sin que el texto los nombre (4 casos, confianza 0.6 a 0.8). La v6 final debería exigir que el texto del video los mencione.
+4. **El nombre de una serie tomado como invitado** («Rock And Rul») y un «XXX» de relleno: lo rechaza quien revisa, pero se puede afinar en las instrucciones.
+5. **Alcance de fechas:** 27 % de los videos son de 2020 y 2021, anteriores al canal «desde 2022» del proyecto; el usuario decide si cuentan.
+6. **Tipo de video** sigue sin definirse (el catálogo solo tiene «Entrevista»).
+
+**Falta:** revisar estos videos en Staging Review con cronómetro, correr `python -m scripts.lote_report --name lote30_<n> --review-minutes <min>` por lote y fijar los criterios definitivos para subir a la carga masiva. Deshacer un lote sin revisar: `python -m scripts.rollback_lote --name lote30_<n> --apply`.

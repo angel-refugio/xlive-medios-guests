@@ -1,22 +1,25 @@
 :root {
-  /* Paleta oscura: fondos azul noche, texto claro y acentos azules. */
+  /* Paleta oscura: grafito neutro, texto claro y azul de marca; ámbar solo para "sin revisar". */
   color-scheme: dark;
-  --bg: #0b1020;
-  --surface: #141b2e;
-  --surface-2: #1b2440;
-  --text: #e6ecfa;
-  --muted: #93a1bf;
-  --border: #2a3556;
-  --primary: #2563eb;
-  --primary-dark: #1d4ed8;
-  --primary-soft: #1a2a52;
-  --nav-bg: #060a14;
-  --nav-text: #b9c6e4;
-  --accent: #60a5fa;
-  --link: #7db3ff;
-  --danger: #f87171;
-  --warn: #fbbf24;
-  --warn-soft: #2d2410;
+  --bg: #0d0f14;
+  --surface: #151922;
+  --surface-2: #1d222d;
+  --text: #eceef3;
+  --muted: #8d95a6;
+  --border: #272d3a;
+  --primary: #2f6bff;
+  --primary-dark: #1f55e0;
+  --primary-soft: #14203f;
+  --nav-bg: #090b0f;
+  --nav-text: #aab2c3;
+  --accent: #6f9bff;
+  --link: #86a9ff;
+  --danger: #ff7a7a;
+  --warn: #f2b84b;
+  --warn-soft: #2a2110;
+  --live: #ff4d4d;
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Instrument Sans", "Segoe UI", system-ui, sans-serif;
 }
 
 * {
@@ -25,13 +28,32 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.5;
   background: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 h1 {
   margin-top: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-weight: 650;
 }
 
 .muted {
@@ -685,12 +707,6 @@ a:focus-visible {
   outline-offset: 1px;
 }
 
-.card-wide,
-.review-card,
-.card {
-  border-top: 3px solid var(--primary);
-}
-
 /* Dudosos y conductores habituales: acciones de un clic */
 .doubtful-field,
 .usual-hosts {
@@ -783,7 +799,6 @@ button.quick {
   padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-top: 3px solid var(--primary);
   border-radius: 10px;
 }
 
@@ -854,13 +869,12 @@ button.quick {
   padding: 1rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-top: 3px solid var(--primary);
   border-radius: 10px;
 }
 
 .result-card.unreviewed {
   border-style: dashed;
-  border-top-style: dashed;
+  border-color: var(--warn);
 }
 
 .result-head {
@@ -1029,4 +1043,230 @@ button.quick {
   max-width: 460px;
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
+}
+
+/* Tema (diseño): barra, wordmark, tablas, controles y detalle de tarjetas */
+.topbar {
+  gap: 2rem;
+  padding: 0 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+/* Punto rojo de "en vivo": el único adorno, fijo (sin animación) */
+.topbar .brand::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 3px rgba(255, 77, 77, 0.2);
+}
+
+.topbar nav {
+  gap: 0.25rem;
+}
+
+.topbar nav a {
+  padding: 1.05rem 0.8rem 0.95rem;
+  border-bottom: 2px solid transparent;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.topbar nav a.active {
+  border-bottom-color: var(--primary);
+}
+
+.user-box {
+  font-size: 0.9rem;
+}
+
+.user-box button {
+  padding: 0.3rem 0.8rem;
+  border-color: var(--border);
+}
+
+.content {
+  max-width: 1240px;
+  padding: 2rem 1.5rem 3rem;
+}
+
+button,
+.button-link {
+  border-radius: 6px;
+  font-weight: 500;
+  transition: background-color 0.12s, border-color 0.12s, color 0.12s;
+}
+
+button.danger:hover:not(:disabled) {
+  background: rgba(255, 122, 122, 0.12);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+input,
+select,
+textarea {
+  border-radius: 6px;
+  transition: border-color 0.12s;
+}
+
+input:hover,
+select:hover,
+textarea:hover {
+  border-color: #3a4256;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--primary);
+  outline-offset: 0;
+}
+
+label {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+label.check {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.card,
+.card-wide,
+.review-card,
+.result-card,
+.search-filters {
+  box-shadow: none;
+}
+
+.card-wide,
+.review-card {
+  border-radius: 12px;
+}
+
+/* Tablas: cabecera discreta, filas con resalte al pasar el cursor */
+.table {
+  border-radius: 10px;
+  overflow: hidden;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.table tbody tr:hover {
+  background: rgba(47, 107, 255, 0.07);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Resultados: el nombre manda; los datos se leen como ficha */
+.result-card {
+  padding: 1.15rem 1.25rem;
+}
+
+.result-head h3 {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.result-card h4 {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.result-facts dt,
+.details dt {
+  font-weight: 500;
+}
+
+.badge {
+  background: var(--primary-soft);
+  border-color: transparent;
+  font-weight: 500;
+}
+
+.badge-unreviewed,
+.badge.warn {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+}
+
+.result-participations li {
+  border-left: 2px solid var(--border);
+  border-radius: 6px;
+}
+
+.result-participations li.unreviewed {
+  border: 1px dashed var(--warn);
+  border-left: 2px solid var(--warn);
+}
+
+.scope-buttons button[aria-pressed="true"],
+.filter-chip[aria-pressed="true"],
+.tabs a.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.filter-group {
+  border-color: var(--border);
+}
+
+.modal {
+  border-radius: 14px;
+}
+
+pre {
+  padding: 0.75rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+@media (max-width: 760px) {
+  h1 {
+    font-size: 1.6rem;
+  }
+
+  .topbar {
+    padding: 0.6rem 1rem;
+  }
+
+  .topbar nav a {
+    padding: 0.4rem 0.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
 }

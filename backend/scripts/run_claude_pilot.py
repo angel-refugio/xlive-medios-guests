@@ -40,6 +40,7 @@ from app.models.catalogs import GuestCategory, Host, Program
 from app.models.video import Video
 from app.services import claude_extraction, contact_candidates, contact_filters, extraction_eval
 from app.services.claude_extraction import ClaudeExtractionError, Usage
+from scripts.sync_videos import SyncError, load_cohort
 
 logger = logging.getLogger(__name__)
 
@@ -132,14 +133,25 @@ def default_out_dir(version: str, from_db: bool = False) -> Path:
     return DEFAULT_OUT_DIR if version == "v1" else DATA_DIR / f"pilot_{version}"
 
 
-def load_db_videos(db, analyzed_dir: Path) -> dict[str, dict]:
+def load_db_videos(
+    db, analyzed_dir: Path | list[Path], only_new: bool = False, only_ids: set[str] | None = None,
+) -> dict[str, dict]:
     """Videos de la BD que aún no pasaron por Claude: {id de YouTube: {title, description, published_at}}.
 
-    "Ya pasaron" = aparecen en algún lote guardado de `analyzed_dir` (la carpeta del piloto); así un
-    video del piloto que no dejó sugerencias ni candidatos no se vuelve a procesar.
+    "Ya pasaron" = aparecen en algún lote guardado de `analyzed_dir` (la carpeta del piloto, o varias
+    carpetas); así un video del piloto que no dejó sugerencias ni candidatos no se vuelve a procesar, y una
+    segunda corrida con `--limit` sigue con los que faltan en vez de repetir los primeros.
+    `only_new` deja solo los que nunca se han analizado (`last_ingested_at` vacío, los que trae
+    `sync_videos`); `only_ids` los limita a una cohorte (los ids de un lote).
     """
-    analyzed = {video_id for batch in saved_batches(analyzed_dir) for video_id in batch}
-    rows = db.execute(select(Video).where(Video.source == "youtube").order_by(Video.id)).scalars()
+    dirs = [analyzed_dir] if isinstance(analyzed_dir, Path) else list(analyzed_dir)
+    analyzed = {video_id for directory in dirs for batch in saved_batches(directory) for video_id in batch}
+    query = select(Video).where(Video.source == "youtube").order_by(Video.id)
+    if only_new:
+        query = query.where(Video.last_ingested_at.is_(None))
+    if only_ids is not None:
+        query = query.where(Video.youtube_video_id.in_(only_ids))
+    rows = db.execute(query).scalars()
     return {
         v.youtube_video_id: {
             "title": v.title, "description": v.description or "",
@@ -308,10 +320,19 @@ def run(args: argparse.Namespace, runner=subprocess.run) -> int:
             print(f"Tokens fijos por llamada: entrada {usage.total_input_tokens:,}, salida {usage.output_tokens:,}")
             return 0
         from_db = getattr(args, "from_db", False)
+        only_new, cohort = getattr(args, "only_new", False), getattr(args, "cohort", None)
+        if (only_new or cohort) and not from_db:
+            print("ERROR: --only-new y --cohort solo funcionan junto con --from-db", file=sys.stderr)
+            return 1
         if not args.summary_only:
             if from_db:
+                cohort_ids = set(load_cohort(cohort)["youtube_ids"]) if cohort else None
                 with make_session_factory(make_engine())() as db:
-                    all_videos = load_db_videos(db, default_out_dir(args.instructions))
+                    # Ya analizados = los del piloto original y los que esta misma carpeta de salida ya procesó.
+                    all_videos = load_db_videos(
+                        db, [default_out_dir(args.instructions), args.out_dir], only_new=only_new,
+                        only_ids=cohort_ids,
+                    )
                 ids = list(all_videos)
                 if not ids:
                     print("No hay videos en la BD sin analizar.")
@@ -341,7 +362,7 @@ def run(args: argparse.Namespace, runner=subprocess.run) -> int:
             path.write_text(json.dumps(predictions, ensure_ascii=False, indent=1), encoding="utf-8")
         print_summary(args, total, len(predictions), contacts)
         return 0
-    except (ClaudeExtractionError, extraction_eval.EvalError, contact_filters.ContactFilterError) as exc:
+    except (ClaudeExtractionError, extraction_eval.EvalError, contact_filters.ContactFilterError, SyncError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
@@ -357,6 +378,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--from-db", action="store_true",
                    help="En vez de la referencia, procesa los videos de la BD que no están en los lotes del piloto "
                         "(guarda en data/pilot_<versión>_db)")
+    p.add_argument("--only-new", action="store_true",
+                   help="Con --from-db: solo los videos que nunca se han analizado (los que trae sync_videos)")
+    p.add_argument("--cohort", type=Path, default=None,
+                   help="Con --from-db: solo los videos de esta cohorte (data/lotes/<nombre>.json de sync_videos)")
     p.add_argument("--limit", type=int, default=None, help="Solo los primeros N videos")
     p.add_argument("--batch-size", type=int, default=claude_extraction.DEFAULT_BATCH_SIZE)
     p.add_argument("--summary-only", action="store_true", help="No llamar a Claude; resumir lo ya guardado")

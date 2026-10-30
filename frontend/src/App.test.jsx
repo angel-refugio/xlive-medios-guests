@@ -100,14 +100,15 @@ describe("login", () => {
 });
 
 describe("layout", () => {
-  it("muestra la navegación y el estado de la API en Inicio", async () => {
+  it("muestra la navegación y abre Buscar al entrar", async () => {
     setToken("tok");
     apiOk();
     renderApp("/");
-    for (const name of ["Inicio", "Buscar", "Catálogos", "Invitados", "Videos"]) {
+    for (const name of ["Buscar", "Catálogos", "Invitados", "Videos"]) {
       expect(await screen.findByRole("link", { name })).toBeInTheDocument();
     }
-    expect(await screen.findByText(/✅ OK/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buscar" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Inicio" })).not.toBeInTheDocument();
   });
 
   it("Salir borra la sesión y vuelve al login", async () => {
@@ -120,10 +121,10 @@ describe("layout", () => {
     expect(getToken()).toBeNull();
   });
 
-  it("una ruta desconocida redirige a Inicio", async () => {
+  it("una ruta desconocida redirige a Buscar", async () => {
     setToken("tok");
     apiOk();
     renderApp("/no-existe");
-    expect(await screen.findByRole("heading", { name: "Inicio" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buscar" })).toBeInTheDocument();
   });
 });

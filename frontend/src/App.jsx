@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import RequireAuth from "./auth/RequireAuth.jsx";
 import Layout from "./components/Layout.jsx";
 import Catalogs from "./pages/Catalogs.jsx";
-import Home from "./pages/Home.jsx";
 import Login from "./pages/Login.jsx";
 import GuestDetail from "./pages/guests/GuestDetail.jsx";
 import GuestForm from "./pages/guests/GuestForm.jsx";
@@ -25,7 +24,7 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<Home />} />
+        <Route index element={<Navigate to="/search" replace />} />
         <Route path="catalogs/:key?" element={<Catalogs />} />
         <Route path="search" element={<Search />} />
         <Route path="guests" element={<GuestList />} />
@@ -38,7 +37,7 @@ export default function App() {
         <Route path="videos/:id/edit" element={<VideoForm />} />
         <Route path="staging/:tab?" element={<Staging />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/search" replace />} />
     </Routes>
   );
 }

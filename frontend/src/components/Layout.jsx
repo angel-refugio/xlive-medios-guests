@@ -2,7 +2,6 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 const LINKS = [
-  { to: "/", label: "Inicio", end: true },
   { to: "/search", label: "Buscar" },
   { to: "/catalogs", label: "Catálogos" },
   { to: "/guests", label: "Invitados" },

@@ -49,13 +49,13 @@ docker-compose.yml   PostgreSQL + pgAdmin
    pip install -r requirements.txt
    python -m alembic upgrade head
    python -m scripts.create_admin      # crea el administrador con ADMIN_USERNAME / ADMIN_PASSWORD
-   python -m uvicorn app.main:app --reload
+   python -m uvicorn app.main:app --reload --port 8010
    ```
-   La documentación interactiva de la API queda en `http://localhost:8000/docs`.
+   La documentación interactiva de la API queda en `http://localhost:8010/docs`. Se usa el 8010 para no chocar con otros proyectos que ocupan el 8000.
 4. Frontend (desde `frontend/`):
    ```powershell
    npm install
-   npm run dev                         # http://localhost:5173 (el proxy /api apunta al backend)
+   npm run dev                         # http://localhost:5180 (el proxy /api apunta al backend)
    ```
 
 ## Pruebas

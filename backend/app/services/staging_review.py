@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session, aliased, selectinload
 
-from app.models.catalogs import ContactRelationship, ContactType, Host, Program
+from app.models.catalogs import ContactRelationship, ContactType, GuestCategory, Host, Program
 from app.models.contact import Contact, normalize_contact_value
 from app.models.guest import Guest
 from app.models.ingestion import (
@@ -32,7 +32,7 @@ from app.services import duplicates
 from app.services import guests as guests_service
 from app.services import participations as participations_service
 from app.services import staging as staging_service
-from app.services.catalogs import normalize_name
+from app.services.catalogs import normalize_name, program_key
 from app.services.claude_import import suggest_contact_type_id
 from app.services.contacts import ContactDuplicateError
 from app.services.guests import InvalidReferenceError
@@ -225,14 +225,14 @@ def list_review_videos(
         ).scalars()
     } if ids else {}
     program_id_by_name = {
-        normalize_name(p.name): p.id
+        program_key(p.name): p.id
         for p in db.execute(select(Program).where(Program.is_active.is_(True))).scalars()
     }
 
     def suggested_program_id(suggestion) -> int | None:
         if suggestion is None or not suggestion.program_name:
             return None
-        return program_id_by_name.get(normalize_name(suggestion.program_name))
+        return program_id_by_name.get(program_key(suggestion.program_name))
 
     # Conductores del catálogo de los programas que aparecen: el asignado y el sugerido.
     program_ids = {v.program_id for v in videos if v.program_id is not None}
@@ -419,6 +419,42 @@ def _check_contact_references(db: Session, item, label: str, accept_ids: list[in
         guests_service.get_guest(db, item.existing_guest_id)  # 404 si no existe
 
 
+def _validated_categories(db: Session, data: ReviewResolve) -> None:
+    """El talento que se asigna al aprobar debe existir y estar activo (se valida antes de escribir)."""
+    where = "app.services.staging_review._validated_categories"
+    by_key = None
+    for item in data.guests:
+        if item.category_id is not None:
+            category = db.get(GuestCategory, item.category_id)
+            if category is None or not category.is_active:
+                msg = f"La categoría {item.category_id} no existe o está desactivada"
+                logger.warning("[%s] %s", where, msg)
+                raise InvalidReferenceError(msg)
+        if item.new_category:
+            if by_key is None:
+                by_key = {normalize_name(c.name): c for c in db.execute(select(GuestCategory)).scalars()}
+            existing = by_key.get(normalize_name(item.new_category))
+            if existing is not None and not existing.is_active:
+                msg = f"La categoría {existing.name!r} existe pero está desactivada; actívala primero"
+                logger.warning("[%s] %s", where, msg)
+                raise InvalidReferenceError(msg)
+
+
+def _assign_category(db: Session, guest_id: int, item) -> None:
+    """Agrega el talento elegido al invitado sin quitarle los que ya tiene."""
+    if item.category_id is None and not item.new_category:
+        return
+    guest = guests_service.get_guest(db, guest_id)
+    current = {c.id for c in guest.categories}
+    guest.categories = guests_service._resolve_categories(
+        db,
+        [*current, *([item.category_id] if item.category_id is not None else [])],
+        [item.new_category] if item.new_category else [],
+        already_assigned=current,
+    )
+    db.commit()
+
+
 def _guest_id_of(item, guest_by_candidate: dict[int, int], guest_by_added: dict[str, int]) -> int:
     if item.guest_candidate_id is not None:
         return guest_by_candidate[item.guest_candidate_id]
@@ -525,6 +561,7 @@ def resolve_video(db: Session, video_id: int, data: ReviewResolve) -> dict:
         _validated_pending(db, video_id, candidate_id)
     program, host_plan = _validated_program_and_hosts(db, video, data)
     _validated_contacts(db, video_id, data, accept_ids)
+    _validated_categories(db, data)
 
     accepted_guest_ids: list[int] = []
     guest_by_candidate: dict[int, int] = {}
@@ -541,6 +578,7 @@ def resolve_video(db: Session, video_id: int, data: ReviewResolve) -> dict:
         else:
             accept = GuestCandidateAccept(full_name=name)
         guest_id = staging_service.accept_guest_candidate(db, item.candidate_id, accept).id
+        _assign_category(db, guest_id, item)
         guest_by_candidate[item.candidate_id] = guest_id
         accepted_guest_ids.append(guest_id)
 

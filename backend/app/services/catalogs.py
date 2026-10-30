@@ -1,5 +1,6 @@
 """Lógica genérica de catálogos: listar, crear, renombrar y activar/desactivar."""
 import logging
+import re
 import unicodedata
 
 from sqlalchemy import func, select
@@ -27,6 +28,15 @@ def normalize_name(name: str) -> str:
     decomposed = unicodedata.normalize("NFD", name)
     without_accents = "".join(c for c in decomposed if not unicodedata.combining(c))
     return " ".join(without_accents.casefold().split())
+
+
+def program_key(name: str) -> str:
+    """Clave para encontrar un programa por su nombre aunque cambien los guiones o los espacios.
+
+    "Masculina-mente" y "Masculinamente" dan la misma clave (YouTube escribe el nombre de una forma y el
+    catálogo de otra). Solo sirve para buscar: no cambia lo que se guarda ni la regla de duplicados.
+    """
+    return re.sub(r"[\W_]+", "", normalize_name(name))
 
 
 def _ensure_unique(db: Session, model, name: str, exclude_id: int | None = None) -> None:

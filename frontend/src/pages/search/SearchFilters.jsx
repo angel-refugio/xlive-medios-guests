@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NOT_SEEN_OPTIONS } from "./filters.js";
+import { MISSING_OPTIONS, NOT_SEEN_OPTIONS } from "./filters.js";
 
 // Lista de casillas para un filtro de varias opciones (basta con una: "cualquiera").
 function CheckList({ legend, items, selected, onChange, loading, error }) {
@@ -43,6 +43,7 @@ export default function SearchFilters({ filters, onChange, onClear, catalogs, op
     filters.scope !== "reviewed" && (filters.category_ids.length > 0 || filters.contact_type_ids.length > 0);
   const byGuest = filters.view !== "videos";
   const notSeenOutOfScope = filters.scope !== "reviewed" && byGuest && filters.not_seen_months !== "";
+  const missingOutOfScope = filters.scope !== "reviewed" && byGuest && filters.missing.length > 0;
 
   return (
     <aside className={`search-filters${open ? " open" : ""}`} aria-label="Filtros de búsqueda">
@@ -143,6 +144,24 @@ export default function SearchFilters({ filters, onChange, onClear, catalogs, op
             </select>
           </label>
         </fieldset>
+      )}
+
+      {byGuest && (
+        <CheckList
+          legend="Datos que faltan"
+          items={MISSING_OPTIONS}
+          loading={false}
+          error=""
+          selected={filters.missing}
+          onChange={(values) => onChange({ missing: values })}
+        />
+      )}
+
+      {missingOutOfScope && (
+        <p className="muted filter-note" role="note">
+          «Datos que faltan» solo aplica a invitados registrados: los sin revisar no tienen ficha y quedan
+          fuera mientras esté activo.
+        </p>
       )}
 
       {notSeenOutOfScope && (

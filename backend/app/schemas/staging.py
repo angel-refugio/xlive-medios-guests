@@ -32,6 +32,7 @@ class GuestCandidateOut(BaseModel):
     is_possible_group: bool
     category_match: str | None
     category_is_new_suggestion: bool
+    category_evidence: str | None = None
     raw_confidence: float
     adjusted_confidence: float
     evidence: str
@@ -143,6 +144,8 @@ class ReviewGuestCandidate(BaseModel):
     is_possible_group: bool
     category_match: str | None
     category_is_new_suggestion: bool
+    # Frase del texto que sustenta el talento propuesto por la IA (instrucciones v6).
+    category_evidence: str | None = None
     found_in_title: bool
     found_in_description: bool
     evidence: str
@@ -232,8 +235,19 @@ class ReviewGuestAccept(BaseModel):
     candidate_id: int
     full_name: str | None = None
     existing_guest_id: int | None = None
+    # Talento que quien revisa asigna al aprobar: uno del catálogo (`category_id`) o uno nuevo
+    # (`new_category`, se crea). Se AGREGA a las categorías que el invitado ya tenga; nunca las reemplaza.
+    category_id: int | None = None
+    new_category: str | None = Field(default=None, max_length=150)
 
     _clean_full_name = field_validator("full_name")(_clean_optional_text)
+    _clean_new_category = field_validator("new_category")(_clean_optional_text)
+
+    @model_validator(mode="after")
+    def _one_category(self) -> "ReviewGuestAccept":
+        if self.category_id is not None and self.new_category:
+            raise ValueError("Elige una categoría del catálogo o una nueva, no las dos")
+        return self
 
 
 class ReviewAddedGuest(BaseModel):

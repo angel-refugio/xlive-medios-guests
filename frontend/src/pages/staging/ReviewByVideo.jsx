@@ -39,6 +39,7 @@ export default function ReviewByVideo() {
   const hosts = useCatalog("hosts");
   const contactTypes = useCatalog("contact-types");
   const relationships = useCatalog("contact-relationships");
+  const categories = useCatalog("guest-categories");
 
   const load = useCallback(() => {
     setError("");
@@ -122,6 +123,7 @@ export default function ReviewByVideo() {
           hosts={hosts.items}
           contactTypes={contactTypes.items}
           relationships={relationships.items}
+          categories={categories.items}
           onTypeCreated={contactTypes.reload}
           onResolved={load}
         />
@@ -154,10 +156,13 @@ function guestReference(ref) {
   return { existing_guest_id: Number(value) };
 }
 
-function VideoReviewCard({ video, programs, hosts, contactTypes, relationships, onTypeCreated, onResolved }) {
-  // Cada candidato es una fila editable; "Quitar" lo marca para rechazarlo.
+function VideoReviewCard({ video, programs, hosts, contactTypes, relationships, categories, onTypeCreated, onResolved }) {
+  // Cada candidato es una fila editable; "Quitar" lo marca para rechazarlo. El talento (`categoryId`) es
+  // null mientras nadie lo toque: entonces vale el que propone la IA si ya está en el catálogo.
   const [rows, setRows] = useState(() =>
-    video.guest_candidates.map((c) => ({ candidate: c, name: c.extracted_name, removed: false }))
+    video.guest_candidates.map((c) => ({
+      candidate: c, name: c.extracted_name, removed: false, categoryId: null, createCategory: false,
+    }))
   );
   const [added, setAdded] = useState([]);
   const [newName, setNewName] = useState("");
@@ -280,6 +285,23 @@ function VideoReviewCard({ video, programs, hosts, contactTypes, relationships, 
     setRows((prev) => prev.map((r, i) => (i === index ? { ...r, removed } : r)));
   }
 
+  // Talento que propone la IA y ya existe en el catálogo (una propuesta nueva se crea solo a propósito).
+  function proposedCategoryId(candidate) {
+    if (!candidate.category_match || candidate.category_is_new_suggestion) return "";
+    const match = categories.find((c) => c.name === candidate.category_match);
+    return match ? String(match.id) : "";
+  }
+
+  const chosenCategoryId = (row) => (row.createCategory ? "" : (row.categoryId ?? proposedCategoryId(row.candidate)));
+
+  function setCategory(index, categoryId) {
+    setRows((prev) => prev.map((r, i) => (i === index ? { ...r, categoryId, createCategory: false } : r)));
+  }
+
+  function setCreateCategory(index, createCategory) {
+    setRows((prev) => prev.map((r, i) => (i === index ? { ...r, createCategory, categoryId: createCategory ? "" : null } : r)));
+  }
+
   function addGuest() {
     const name = cleanName(newName);
     if (!name) return;
@@ -344,6 +366,8 @@ function VideoReviewCard({ video, programs, hosts, contactTypes, relationships, 
         const name = cleanName(r.name);
         const item = { candidate_id: r.candidate.id };
         if (name !== r.candidate.extracted_name) item.full_name = name;
+        if (r.createCategory && r.candidate.category_match) item.new_category = r.candidate.category_match;
+        else if (chosenCategoryId(r)) item.category_id = Number(chosenCategoryId(r));
         return item;
       }),
       reject_candidate_ids: removedRows.map((r) => r.candidate.id),
@@ -508,7 +532,6 @@ function VideoReviewCard({ video, programs, hosts, contactTypes, relationships, 
               <small className="muted">
                 {confidencePercent(row.candidate.adjusted_confidence)}
                 {row.candidate.is_possible_group && " · posible grupo"}
-                {row.candidate.category_match && ` · ${row.candidate.category_match}`}
               </small>
               {row.removed ? (
                 <button type="button" onClick={() => setRemoved(index, false)} disabled={busy}>
@@ -519,6 +542,40 @@ function VideoReviewCard({ video, programs, hosts, contactTypes, relationships, 
                   Quitar
                 </button>
               )}
+              <div className="guest-category">
+                <select
+                  aria-label={`Talento de ${row.candidate.extracted_name}`}
+                  value={chosenCategoryId(row)}
+                  onChange={(e) => setCategory(index, e.target.value)}
+                  disabled={row.removed || busy}
+                >
+                  <option value="">Sin talento</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                {row.candidate.category_match && (
+                  <small className="muted category-proposal">
+                    {row.candidate.category_is_new_suggestion
+                      ? `La IA propone un talento nuevo: «${row.candidate.category_match}»`
+                      : `La IA propone: ${row.candidate.category_match}`}
+                    {row.candidate.category_evidence && ` — «${row.candidate.category_evidence}»`}
+                  </small>
+                )}
+                {row.candidate.category_match && row.candidate.category_is_new_suggestion && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={row.createCategory}
+                      onChange={(e) => setCreateCategory(index, e.target.checked)}
+                      disabled={row.removed || busy}
+                    />
+                    {`Crear «${row.candidate.category_match}» y asignarla`}
+                  </label>
+                )}
+              </div>
             </li>
           ))}
           {added.map((name) => (

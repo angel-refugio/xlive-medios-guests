@@ -4,7 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_admin
 from app.db.session import get_db
-from app.schemas.guests import GuestCreate, GuestOut, GuestPage, GuestUpdate
+from app.schemas.guests import (
+    GuestBulkCategories, GuestBulkCategoriesResult, GuestCreate, GuestOut, GuestPage, GuestUpdate,
+)
 from app.services import guests as service
 
 router = APIRouter(prefix="/guests", tags=["guests"], dependencies=[Depends(require_admin)])
@@ -25,6 +27,15 @@ def list_guests(
 def create_guest(data: GuestCreate, db: Session = Depends(get_db)):
     try:
         return service.create_guest(db, data)
+    except service.InvalidReferenceError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.post("/bulk/categories", response_model=GuestBulkCategoriesResult)
+def bulk_categories(data: GuestBulkCategories, db: Session = Depends(get_db)):
+    """Agrega o quita una categoría a varios invitados (selección hecha en Buscar)."""
+    try:
+        return service.bulk_categories(db, data)
     except service.InvalidReferenceError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
 

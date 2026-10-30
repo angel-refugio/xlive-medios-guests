@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalogs import Borough, GuestCategory
 from app.models.guest import Guest
-from app.schemas.guests import GuestCreate, GuestUpdate
+from app.schemas.guests import GuestBulkCategories, GuestCreate, GuestUpdate
 from app.services.catalogs import normalize_name
 
 logger = logging.getLogger(__name__)
@@ -156,3 +156,40 @@ def delete_guest(db: Session, guest_id: int) -> None:
     db.delete(guest)
     db.commit()
     logger.info("[app.services.guests.delete_guest] Invitado %s eliminado", guest_id)
+
+
+def bulk_categories(db: Session, data: GuestBulkCategories) -> dict:
+    """Agrega o quita una categoría a varios invitados. No repite ni quita las demás categorías.
+
+    Agregar exige una categoría activa; quitar también funciona con una desactivada. Los ids que ya no
+    existen se informan en `not_found` y no detienen al resto.
+    """
+    category = db.get(GuestCategory, data.category_id)
+    if category is None or (data.action == "add" and not category.is_active):
+        msg = f"La categoría {data.category_id} no existe o está desactivada"
+        logger.warning("[app.services.guests.bulk_categories] %s", msg)
+        raise InvalidReferenceError(msg)
+
+    ids = list(dict.fromkeys(data.guest_ids))
+    found = {
+        g.id: g
+        for g in db.execute(
+            select(Guest).where(Guest.id.in_(ids)).options(selectinload(Guest.categories))
+        ).scalars()
+    }
+    changed = 0
+    for guest in found.values():
+        has_it = any(c.id == category.id for c in guest.categories)
+        if data.action == "add" and not has_it:
+            guest.categories.append(category)
+            changed += 1
+        elif data.action == "remove" and has_it:
+            guest.categories = [c for c in guest.categories if c.id != category.id]
+            changed += 1
+    db.commit()
+    result = {"changed": changed, "unchanged": len(found) - changed, "not_found": [i for i in ids if i not in found]}
+    logger.info(
+        "[app.services.guests.bulk_categories] %s categoría %s: %d cambiados, %d sin cambio, %d no encontrados",
+        data.action, data.category_id, changed, result["unchanged"], len(result["not_found"]),
+    )
+    return result

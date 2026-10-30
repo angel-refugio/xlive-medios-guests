@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { api } from "../../api/client.js";
 import Pager from "../../components/Pager.jsx";
 import { useCatalog } from "../../hooks/useCatalog.js";
+import BulkBar from "./BulkBar.jsx";
 import GuestResultCard from "./GuestResultCard.jsx";
 import VideoResultCard from "./VideoResultCard.jsx";
 import SearchFilters from "./SearchFilters.jsx";
@@ -18,19 +19,24 @@ export default function Search() {
   const [exporting, setExporting] = useState(false);
   // `view` dice de qué vista son los datos: al cambiar de vista no se pintan con la tarjeta equivocada.
   const [state, setState] = useState({ data: null, error: "", view: "guests" });
+  // Invitados marcados para asignarles una categoría en lote (solo los de la página actual).
+  const [selected, setSelected] = useState(() => new Set());
+  const [bulk, setBulk] = useState({ busy: false, message: "", error: "" });
+  const [reload, setReload] = useState(0);
 
   const catalogs = {
     categories: useCatalog("guest-categories"),
     programs: useCatalog("programs"),
     contactTypes: useCatalog("contact-types"),
+    boroughs: useCatalog("boroughs"),
   };
 
   const query = params.toString();
   useEffect(() => {
     let cancelled = false;
     const { view, ...allFilters } = readFilters(new URLSearchParams(query));
-    // "Sin salir hace" solo lo entiende la búsqueda por invitado.
-    const { not_seen_months: _notSeen, ...videoFilters } = allFilters;
+    // "Sin salir hace" y "Datos que faltan" solo los entiende la búsqueda por invitado.
+    const { not_seen_months: _notSeen, missing: _missing, ...videoFilters } = allFilters;
     const apiFilters = view === "guests" ? allFilters : videoFilters;
     setState({ data: null, error: "", view });
     api
@@ -45,6 +51,12 @@ export default function Search() {
     return () => {
       cancelled = true;
     };
+  }, [query, reload]);
+
+  // Al cambiar de búsqueda o de página la selección y los avisos se limpian.
+  useEffect(() => {
+    setSelected(new Set());
+    setBulk({ busy: false, message: "", error: "" });
   }, [query]);
 
   const change = (changes) => setParams(withChanges(params, changes));
@@ -54,6 +66,45 @@ export default function Search() {
   const error = current ? state.error : "";
   const activeCount = activeFilterCount(filters);
   const view = VIEWS.find((v) => v.value === filters.view);
+
+  const selectableIds = data && filters.view === "guests" ? data.items.filter((g) => g.id !== null).map((g) => g.id) : [];
+  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.has(id));
+  const toggleGuest = (id) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(selectableIds));
+
+  const applyCategory = async (categoryId, action) => {
+    const category = catalogs.categories.items.find((c) => String(c.id) === String(categoryId));
+    setBulk({ busy: true, message: "", error: "" });
+    try {
+      const result = await api.post("/guests/bulk/categories", {
+        guest_ids: [...selected],
+        category_id: Number(categoryId),
+        action,
+      });
+      const plural = (n) => (n === 1 ? "1 invitado" : `${n} invitados`);
+      const verb = action === "add" ? "agregada a" : "quitada a";
+      const rest = [
+        result.unchanged > 0 ? `${result.unchanged} ${action === "add" ? "ya la tenían" : "no la tenían"}` : "",
+        result.not_found.length > 0 ? `${result.not_found.length} ya no existen` : "",
+      ].filter(Boolean);
+      setBulk({
+        busy: false,
+        error: "",
+        message: `Categoría «${category?.name ?? categoryId}» ${verb} ${plural(result.changed)}${rest.length ? ` (${rest.join("; ")})` : ""}.`,
+      });
+      setSelected(new Set());
+      setReload((n) => n + 1);
+    } catch (err) {
+      console.error("[pages.Search.applyCategory] No se pudo cambiar la categoría:", err);
+      setBulk({ busy: false, message: "", error: err.message });
+    }
+  };
 
   return (
     <section className="search-page">
@@ -142,11 +193,33 @@ export default function Search() {
           {data && data.items.length > 0 && (
             <>
               <p className="muted">{`${data.total} ${data.total === 1 ? view.noun.slice(0, -1) : view.noun}`}</p>
+              {filters.view === "guests" && (
+                <BulkBar
+                  selectedCount={selected.size}
+                  selectableCount={selectableIds.length}
+                  allSelected={allSelected}
+                  categories={catalogs.categories.items}
+                  busy={bulk.busy}
+                  message={bulk.message}
+                  error={bulk.error}
+                  onToggleAll={toggleAll}
+                  onClear={() => setSelected(new Set())}
+                  onApply={applyCategory}
+                />
+              )}
               <div className="result-list">
                 {filters.view === "videos"
                   ? data.items.map((video) => <VideoResultCard key={video.id} video={video} />)
                   : data.items.map((guest) => (
-                      <GuestResultCard key={guest.id ?? `candidate-${guest.full_name}`} guest={guest} />
+                      <GuestResultCard
+                        key={guest.id ?? `candidate-${guest.full_name}`}
+                        guest={guest}
+                        selectable
+                        selected={guest.id !== null && selected.has(guest.id)}
+                        onToggle={toggleGuest}
+                        boroughs={catalogs.boroughs.items}
+                        onSaved={() => setReload((n) => n + 1)}
+                      />
                     ))}
               </div>
             </>

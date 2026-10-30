@@ -18,6 +18,8 @@ class ExportFilters(BaseModel):
     published_to: date | None = None
     # Re-contacto (Fase 6): solo aplica a la vista por invitado.
     not_seen_months: int | None = Field(default=None, ge=1, le=600)
+    # Fichas por completar (solo vista por invitado): les falta al menos uno de estos datos.
+    missing: list[Literal["category", "age", "borough", "contact"]] | None = None
 
 
 class ExportRequest(BaseModel):

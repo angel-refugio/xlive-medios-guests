@@ -34,6 +34,8 @@ def search_guests(
     video_id: int | None = None,
     # Re-contacto (Fase 6): invitados que llevan este tiempo o más sin salir.
     not_seen_months: int | None = Query(None, ge=1, le=600),
+    # Fichas por completar: les falta al menos uno de estos datos.
+    missing: list[Literal["category", "age", "borough", "contact"]] | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(service.DEFAULT_PAGE_SIZE, ge=1, le=service.MAX_PAGE_SIZE),
     db: Session = Depends(get_db),
@@ -45,7 +47,7 @@ def search_guests(
             published_from=published_from, published_to=published_to,
             age_min=age_min, age_max=age_max, borough_id=borough_id,
             event_borough_ids=event_borough_ids, video_type_ids=video_type_ids, video_id=video_id,
-            not_seen_months=not_seen_months, page=page, page_size=page_size,
+            not_seen_months=not_seen_months, missing=missing, page=page, page_size=page_size,
         )
     except service.SearchInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc))

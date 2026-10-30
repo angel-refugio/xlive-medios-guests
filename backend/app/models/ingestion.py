@@ -94,6 +94,8 @@ class StagingGuestCandidate(Base):
     # Nombre de categoría existente o sugerencia de categoría nueva; texto libre hasta revisión.
     category_match: Mapped[str | None] = mapped_column(String(150))
     category_is_new_suggestion: Mapped[bool] = mapped_column(server_default="false", default=False)
+    # Frase del título o la descripción que sustenta la categoría propuesta (instrucciones v6).
+    category_evidence: Mapped[str | None] = mapped_column(Text)
     # Cruda del LLM/regex y la ya ajustada con señales objetivas (Staging Review ordena por esta).
     raw_confidence: Mapped[float] = mapped_column(Float)
     adjusted_confidence: Mapped[float] = mapped_column(Float)

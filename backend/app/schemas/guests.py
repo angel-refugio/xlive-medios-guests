@@ -1,4 +1,6 @@
 """Esquemas de invitados. Solo el nombre es obligatorio; el resto es opcional."""
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.catalogs import CatalogOut, _clean_name
@@ -84,3 +86,20 @@ class GuestPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+MAX_BULK_GUESTS = 200
+
+
+class GuestBulkCategories(BaseModel):
+    """Agrega o quita UNA categoría a varios invitados a la vez (desde la pantalla Buscar)."""
+
+    guest_ids: list[int] = Field(min_length=1, max_length=MAX_BULK_GUESTS)
+    category_id: int
+    action: Literal["add", "remove"] = "add"
+
+
+class GuestBulkCategoriesResult(BaseModel):
+    changed: int  # invitados a los que se les agregó o quitó la categoría
+    unchanged: int  # ya la tenían (agregar) o no la tenían (quitar)
+    not_found: list[int]  # ids que ya no existen (por ejemplo, borrados mientras se elegían)

@@ -12,6 +12,7 @@ import logging
 import re
 from dataclasses import dataclass
 
+from app.models.contact import normalize_contact_value
 from app.schemas.claude_extraction import ContactCandidate, VideoExtraction
 from app.services import contact_filters, regex_rules
 
@@ -20,11 +21,13 @@ logger = logging.getLogger(__name__)
 EVIDENCE_MAX_CHARS = 300
 _URL_RE = re.compile(r"https?://\S+")
 # @usuario que no es parte de un correo ni de una ruta (el lookbehind descarta `a@b.com` y `/@x`).
-_HANDLE_RE = re.compile(r"(?<![\w.@/])@([A-Za-z0-9_][A-Za-z0-9_.]{2,29})")
-# Teléfono de 10 dígitos (México) con separadores opcionales y lada +52/52 opcional. Se busca sin
-# las URLs para no confundir ids ni fechas.
+# `\w` incluye letras con acento, ñ y ü: "@pingüino_oficial" no debe cortarse en "@ping".
+_HANDLE_RE = re.compile(r"(?<![\w.@/])@(\w[\w.]{2,29})")
+# Teléfono de 10 dígitos (México) con separadores opcionales, lada entre paréntesis opcional "(55) 1234 5678"
+# y +52/52 opcional. Se busca sin las URLs para no confundir ids ni fechas.
 _PHONE_RE = re.compile(
-    r"(?<![\w+])(?:\+?52[\s.-]?)?(?:\d{2}[\s.-]?\d{4}[\s.-]?\d{4}|\d{3}[\s.-]?\d{3}[\s.-]?\d{4}|\d{10})(?!\w)"
+    r"(?<![\w+])(?:\+?52[\s.-]?)?"
+    r"(?:\(?\d{2}\)?[\s.-]?\d{4}[\s.-]?\d{4}|\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}|\d{10})(?!\w)"
 )
 
 
@@ -67,7 +70,8 @@ def extract_candidates(title: str, description: str | None, ignored: list[str] |
     candidates: list[Candidate] = []
     seen: set[str] = set()
     for kind, value in found:
-        key = contact_filters.normalize_contact(value)
+        # Misma clave que usa la base para no repetir contactos: un teléfono con o sin paréntesis es uno solo.
+        key = normalize_contact_value(value)
         if not key or key in seen or contact_filters.is_ignored(value, ignored):
             continue
         # Un @handle que ya aparece dentro de otro candidato (p. ej. su URL de Instagram) es el mismo.

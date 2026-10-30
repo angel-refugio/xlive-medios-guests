@@ -4,9 +4,12 @@ Es el mismo esquema para las dos formas de ejecutar el extractor (ver
 `docs/Propuesta_extracción_invitados_Claude.md`). Todo es candidato hasta la revisión humana.
 Las instrucciones que producen este JSON están en `app/prompts/extraction_instructions_v1.md`.
 """
+import logging
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+logger = logging.getLogger(__name__)
 
 
 def _clean_required(value: str) -> str:
@@ -30,6 +33,26 @@ class NamedCandidate(BaseModel):
     evidence: str = Field(default="", max_length=500)
 
     _clean_name = field_validator("name")(_clean_required)
+
+
+class GuestCandidate(NamedCandidate):
+    """Invitado propuesto. Puede traer su talento (`category`) SOLO si el texto del video lo dice, con la
+    frase literal en `category_evidence`; sin evidencia la propuesta de talento se descarta."""
+
+    category: str | None = Field(default=None, max_length=150)
+    category_evidence: str = Field(default="", max_length=500)
+
+    _clean_category = field_validator("category")(_clean_optional)
+
+    @model_validator(mode="after")
+    def _category_needs_evidence(self) -> "GuestCandidate":
+        if self.category and not self.category_evidence.strip():
+            logger.warning(
+                "[app.schemas.claude_extraction.GuestCandidate] Talento propuesto sin evidencia: se descarta (%r)",
+                self.name,
+            )
+            self.category = None
+        return self
 
 
 class DoubtfulName(BaseModel):
@@ -80,7 +103,7 @@ class VideoExtraction(BaseModel):
     video_id: str = Field(max_length=50)
     program: str | None = Field(default=None, max_length=255)
     no_guests: bool = False
-    guests: list[NamedCandidate] = Field(default_factory=list)
+    guests: list[GuestCandidate] = Field(default_factory=list)
     hosts: list[NamedCandidate] = Field(default_factory=list)
     doubtful: list[DoubtfulName] = Field(default_factory=list)
     contacts: list[ContactCandidate] = Field(default_factory=list)

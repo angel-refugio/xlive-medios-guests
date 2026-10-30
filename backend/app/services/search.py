@@ -23,6 +23,10 @@ participación REVISADA (sin filtrar por los videos de la búsqueda: es un dato 
 tiempo lleva sin salir. El filtro `not_seen_months` deja a quienes llevan ese tiempo o más sin salir;
 quien no tiene participaciones revisadas con fecha queda fuera (no hay desde cuándo contar) y los
 candidatos sin registrar también.
+
+Fichas por completar: el filtro `missing` (category, age, borough, contact) deja a los invitados a los
+que les falta AL MENOS UNO de esos datos (dentro de un filtro de varias opciones basta con una). Los
+candidatos sin registrar no tienen ficha y quedan fuera.
 """
 import logging
 from datetime import date, datetime, time, timedelta, timezone
@@ -45,6 +49,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 SCOPES = ("reviewed", "unreviewed", "both")
+MISSING_FIELDS = ("category", "age", "borough", "contact")
 
 
 class SearchInputError(ValueError):
@@ -133,6 +138,7 @@ def search_guests(
     video_type_ids: list[int] | None = None,
     video_id: int | None = None,
     not_seen_months: int | None = None,
+    missing: list[str] | None = None,
     today: date | None = None,
     page: int = 1,
     page_size: int = DEFAULT_PAGE_SIZE,
@@ -155,6 +161,11 @@ def search_guests(
         msg = f"'Sin salir hace' debe ser de al menos 1 mes: {not_seen_months}"
         logger.warning("[app.services.search.search_guests] %s", msg)
         raise SearchInputError(msg)
+    unknown = [m for m in (missing or []) if m not in MISSING_FIELDS]
+    if unknown:
+        msg = f"Dato desconocido en 'falta': {unknown} (usa {', '.join(MISSING_FIELDS)})"
+        logger.warning("[app.services.search.search_guests] %s", msg)
+        raise SearchInputError(msg)
 
     today = today or date.today()
     page = max(page, 1)
@@ -169,7 +180,7 @@ def search_guests(
     not_copy = _not_copy_clause(db)
     guest_filters = _guest_filters(
         not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
-        contact_type_ids, video_conds, not_seen_months, today,
+        contact_type_ids, video_conds, not_seen_months, today, missing,
     )
     guest_keys = select(
         Guest.normalized_name.label("sort_key"), Guest.id.label("guest_id")
@@ -179,6 +190,7 @@ def search_guests(
     candidates_apply = with_candidates and not (
         category_ids or age_min is not None or age_max is not None or borough_id is not None
         or contact_type_ids or has_contacts is True or not_seen_months is not None
+        or bool(missing)
     )
     if candidates_apply:
         cand_filters = [
@@ -227,7 +239,7 @@ def _last_participation(not_copy):
 
 def _guest_filters(
     not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
-    contact_type_ids, video_conds, not_seen_months=None, today=None,
+    contact_type_ids, video_conds, not_seen_months=None, today=None, missing=None,
 ) -> list:
     """Condiciones sobre `guests` para el alcance dado."""
     filters = []
@@ -277,6 +289,14 @@ def _guest_filters(
         )
 
     live_contact = Contact.status != "rejected"
+    if missing:
+        gaps = {
+            "category": ~exists().where(guest_category_links.c.guest_id == Guest.id),
+            "age": Guest.approx_age.is_(None),
+            "borough": Guest.borough_id.is_(None),
+            "contact": ~exists().where(Contact.guest_id == Guest.id, live_contact),
+        }
+        filters.append(or_(*(gaps[m] for m in dict.fromkeys(missing))))
     if has_contacts is True:
         filters.append(exists().where(Contact.guest_id == Guest.id, live_contact))
     elif has_contacts is False:

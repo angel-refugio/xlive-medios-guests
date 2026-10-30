@@ -30,6 +30,7 @@ PDF_MAX_ITEMS = 8
 FORMATS = ("csv", "pdf")
 VIEWS = ("guests", "videos")
 
+MISSING_LABELS = {"category": "talento", "age": "edad", "borough": "alcaldía", "contact": "contacto"}
 SCOPE_LABELS = {"reviewed": "Revisados", "unreviewed": "Sin revisar", "both": "Revisados y sin revisar"}
 UNREVIEWED_NOTE = (
     "«Sin revisar» = propuesta de la IA que todavía no confirma una persona; no es un dato confirmado."
@@ -143,6 +144,8 @@ def _summary(db: Session, filters: dict, total: int) -> list[str]:
             f"Publicados: {_format_date(filters.get('published_from')) or '…'} a "
             f"{_format_date(filters.get('published_to')) or '…'}"
         )
+    if filters.get("missing"):
+        lines.append("Falta: " + ", ".join(MISSING_LABELS[m] for m in dict.fromkeys(filters["missing"])))
     if filters.get("not_seen_months"):
         lines.append(f"Sin salir hace {filters['not_seen_months']} meses o más")
     lines.append(f"Total: {total}")
@@ -204,8 +207,8 @@ def _guests_table(db: Session, filters: dict) -> ExportTable:
 
 
 def _videos_table(db: Session, filters: dict) -> ExportTable:
-    # "Sin salir hace" es un filtro de invitados: la búsqueda de videos no lo conoce.
-    filters = {k: v for k, v in filters.items() if k != "not_seen_months"}
+    # "Sin salir hace" y "Falta" son filtros de invitados: la búsqueda de videos no los conoce.
+    filters = {k: v for k, v in filters.items() if k not in ("not_seen_months", "missing")}
     videos = _fetch_all(search_videos, db, filters)
     rows: list[list[Cell]] = []
     for v in videos:

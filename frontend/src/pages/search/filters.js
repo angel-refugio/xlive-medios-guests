@@ -18,6 +18,14 @@ export const NOT_SEEN_OPTIONS = [
   { value: "24", label: "24 meses o más" },
 ];
 
+// "Datos que faltan": fichas por completar. Basta con que falte uno de los elegidos (solo por invitado).
+export const MISSING_OPTIONS = [
+  { id: "category", name: "Tipo de talento" },
+  { id: "age", name: "Edad" },
+  { id: "borough", name: "Alcaldía" },
+  { id: "contact", name: "Contacto" },
+];
+
 // Texto de la insignia de re-contacto (el color no es lo único que informa).
 export const RECONTACT_LABELS = {
   recent: "Reciente",
@@ -48,6 +56,7 @@ export function readFilters(params) {
     published_from: params.get("published_from") || "",
     published_to: params.get("published_to") || "",
     not_seen_months: NOT_SEEN_OPTIONS.some((o) => o.value === notSeen) ? notSeen : "",
+    missing: [...new Set(params.getAll("missing"))].filter((v) => MISSING_OPTIONS.some((o) => o.id === v)),
     page: Math.max(1, Number(params.get("page")) || 1),
   };
 }
@@ -64,6 +73,7 @@ export function activeFilterCount(filters) {
     filters.published_to,
     // "Sin salir hace" solo existe en la vista por invitado.
     filters.view === "videos" ? "" : filters.not_seen_months,
+    filters.view === "videos" ? 0 : filters.missing?.length || 0,
   ].filter(Boolean).length;
 }
 
@@ -79,6 +89,7 @@ export function toExportFilters(filters) {
     published_from: filters.published_from || null,
     published_to: filters.published_to || null,
     ...(filters.not_seen_months ? { not_seen_months: Number(filters.not_seen_months) } : {}),
+    ...(filters.missing?.length ? { missing: filters.missing } : {}),
   };
 }
 

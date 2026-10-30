@@ -169,6 +169,49 @@ export function createFakeBackend({
       return fakeFileResponse(`contenido ${body.view}`, `xlive_${body.view}_20261016.${ext}`, ext === "pdf" ? "application/pdf" : "text/csv");
     }
 
+    // ---- Categoría en lote (Fase de pulido): trabaja sobre los resultados fijos del buscador ----
+    if (pathname === "/guests/bulk/categories" && method === "POST") {
+      const category = db.catalogs["guest-categories"].find((c) => c.id === body.category_id);
+      if (!category) {
+        return fakeResponse(422, { detail: `La categoría ${body.category_id} no existe o está desactivada` });
+      }
+      let changed = 0;
+      let unchanged = 0;
+      const notFound = [];
+      for (const id of body.guest_ids) {
+        const guest = db.searchGuests.find((g) => g.id === id);
+        if (!guest) {
+          notFound.push(id);
+          continue;
+        }
+        const has = guest.categories.some((c) => c.id === category.id);
+        if (body.action === "add" && !has) {
+          guest.categories.push({ id: category.id, name: category.name });
+          changed += 1;
+        } else if (body.action === "remove" && has) {
+          guest.categories = guest.categories.filter((c) => c.id !== category.id);
+          changed += 1;
+        } else {
+          unchanged += 1;
+        }
+      }
+      return fakeResponse(200, { changed, unchanged, not_found: notFound });
+    }
+
+    // Edición rápida desde Buscar: actualiza el invitado de los resultados fijos del buscador.
+    if ((m = pathname.match(/^\/guests\/(\d+)$/)) && method === "PATCH" && db.searchGuests.some((g) => g.id === Number(m[1]))) {
+      const guest = db.searchGuests.find((g) => g.id === Number(m[1]));
+      if (body.approx_age !== null && body.approx_age !== undefined && body.approx_age > 120) {
+        return fakeResponse(422, { detail: "La edad no puede ser mayor a 120" });
+      }
+      if ("approx_age" in body) guest.approx_age = body.approx_age;
+      if ("borough_id" in body) {
+        const borough = db.catalogs.boroughs.find((b) => b.id === body.borough_id);
+        guest.borough = borough ? { id: borough.id, name: borough.name } : null;
+      }
+      return fakeResponse(200, guest);
+    }
+
     // ---- Invitados ----
     if (pathname === "/guests") {
       if (method === "GET") {

@@ -36,6 +36,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.db.session import make_engine, make_session_factory
+from app.models.catalogs import GuestCategory, Host, Program
 from app.models.video import Video
 from app.services import claude_extraction, contact_candidates, contact_filters, extraction_eval
 from app.services.claude_extraction import ClaudeExtractionError, Usage
@@ -156,18 +157,25 @@ def eval_cache_path(eval_dir: Path, model: str, version: str = "v1") -> Path:
 
 
 def load_catalogs(args: argparse.Namespace) -> dict[str, list[str]]:
-    """Programas y conductores que se le dan a Claude como contexto (solo con --with-catalog).
+    """Programas, conductores y tipos de talento que se le dan a Claude como contexto (solo con --with-catalog).
 
-    Se simulan con los de la referencia, igual que `eval_extraction` y como si el usuario ya los
-    hubiera validado en la app: es optimista, pero deja comparar en igualdad de condiciones con
-    el pipeline anterior.
+    Con `--from-db` son los REALES de la app (los activos que una persona ya validó). Sin `--from-db`
+    se simulan con los de la referencia, igual que `eval_extraction`: es optimista, pero deja comparar
+    en igualdad de condiciones con el pipeline anterior (la referencia no trae tipos de talento).
     """
     if not args.with_catalog:
-        return {"programs": [], "hosts": []}
+        return {"programs": [], "hosts": [], "categories": []}
+    if getattr(args, "from_db", False):
+        with make_session_factory(make_engine())() as db:
+            def names(model) -> list[str]:
+                return sorted(db.scalars(select(model.name).where(model.is_active.is_(True))))
+
+            return {"programs": names(Program), "hosts": names(Host), "categories": names(GuestCategory)}
     gold = extraction_eval.load_gold(args.gold)
     return {
         "programs": sorted({e["program"] for e in gold.values() if e.get("program")}),
         "hosts": sorted({h for e in gold.values() for h in e["hosts"]}),
+        "categories": [],
     }
 
 
@@ -196,7 +204,7 @@ def process_batches(
                 }
             prompt = claude_extraction.build_user_prompt(
                 videos, batch, own_accounts=ignored, known_programs=catalogs["programs"],
-                known_hosts=catalogs["hosts"],
+                known_hosts=catalogs["hosts"], known_categories=catalogs["categories"],
                 contact_candidates={i: [c.as_prompt_dict() for c in cs] for i, cs in candidates.items()} or None,
             )
             usage = Usage()
@@ -344,7 +352,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--instructions", choices=claude_extraction.INSTRUCTIONS_VERSIONS,
                    default=claude_extraction.INSTRUCTIONS_VERSION, help="Versión de las instrucciones")
     p.add_argument("--with-catalog", action="store_true",
-                   help="Pasar a Claude los programas y conductores validados (se simulan con la referencia)")
+                   help="Pasar a Claude los programas, conductores y tipos de talento validados "
+                        "(con --from-db son los reales de la app; si no, se simulan con la referencia)")
     p.add_argument("--from-db", action="store_true",
                    help="En vez de la referencia, procesa los videos de la BD que no están en los lotes del piloto "
                         "(guarda en data/pilot_<versión>_db)")

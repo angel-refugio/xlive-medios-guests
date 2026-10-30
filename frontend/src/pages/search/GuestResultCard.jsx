@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import QuickEdit from "./QuickEdit.jsx";
 import { RECONTACT_LABELS, monthsText } from "./filters.js";
 
 const VISIBLE_PARTICIPATIONS = 3;
@@ -38,7 +39,14 @@ function Participation({ item }) {
   );
 }
 
-export default function GuestResultCard({ guest }) {
+export default function GuestResultCard({
+  guest,
+  selectable = false,
+  selected = false,
+  onToggle,
+  boroughs = [],
+  onSaved,
+}) {
   const [showAll, setShowAll] = useState(false);
   const reviewed = guest.status === "reviewed";
   const shown = showAll ? guest.participations : guest.participations.slice(0, VISIBLE_PARTICIPATIONS);
@@ -47,6 +55,15 @@ export default function GuestResultCard({ guest }) {
   return (
     <article className={`result-card${reviewed ? "" : " unreviewed"}`}>
       <header className="result-head">
+        {selectable && guest.id !== null && (
+          <input
+            type="checkbox"
+            className="select-guest"
+            checked={selected}
+            onChange={() => onToggle(guest.id)}
+            aria-label={`Seleccionar a ${guest.full_name}`}
+          />
+        )}
         <h3>{guest.id ? <Link to={`/guests/${guest.id}`}>{guest.full_name}</Link> : guest.full_name}</h3>
         <span className={`badge ${reviewed ? "badge-reviewed" : "badge-unreviewed"}`}>
           {reviewed ? "Revisado" : "Sin revisar"}
@@ -67,6 +84,8 @@ export default function GuestResultCard({ guest }) {
           <dd>{guest.borough?.name || "sin dato"}</dd>
         </div>
       </dl>
+
+      {onSaved && guest.id !== null && <QuickEdit guest={guest} boroughs={boroughs} onSaved={onSaved} />}
 
       {guest.recontact_level && (
         <p className="result-recontact">

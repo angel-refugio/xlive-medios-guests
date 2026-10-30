@@ -1533,3 +1533,116 @@ html {
     justify-content: flex-end;
   }
 }
+
+/* Categoría en lote: casilla en cada tarjeta y barra que se queda abajo mientras hay marcados */
+.select-guest {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  accent-color: var(--primary);
+}
+
+.result-head .select-guest + h3 {
+  flex: 1;
+}
+
+.bulk-bar {
+  margin-bottom: 0.75rem;
+}
+
+.bulk-bar.active {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 30;
+  padding: 0.75rem 1rem;
+  background: rgba(18, 21, 31, 0.96);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.bulk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+}
+
+.bulk-count {
+  align-self: center;
+  font-weight: 600;
+}
+
+.bulk-category {
+  flex: 1 1 12rem;
+  max-width: 18rem;
+}
+
+.bulk-message {
+  margin: 0.5rem 0 0;
+  color: var(--ok);
+}
+
+@media (max-width: 600px) {
+  .bulk-bar.active {
+    bottom: 0.5rem;
+  }
+
+  .bulk-category {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* Edición rápida de edad y alcaldía dentro de la tarjeta del invitado */
+.quick-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.quick-edit label {
+  flex: 1 1 9rem;
+}
+
+.quick-edit .error {
+  flex-basis: 100%;
+}
+
+.quick-edit-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.result-card > button.quick {
+  align-self: flex-start;
+}
+
+/* Talento del invitado en Staging Review: selector y propuesta de la IA con su evidencia */
+.guest-category {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.guest-category select {
+  min-width: 11rem;
+}
+
+.category-proposal {
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
+}
+
+.guest-row.removed .guest-category {
+  opacity: 0.6;
+}

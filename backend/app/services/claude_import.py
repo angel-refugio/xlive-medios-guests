@@ -26,13 +26,13 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.models.catalogs import ContactType, Program
+from app.models.catalogs import ContactType, GuestCategory, Program
 from app.models.contact import normalize_contact_value
 from app.models.ingestion import StagingContactCandidate, StagingGuestCandidate, StagingVideoSuggestion
 from app.models.video import Video
 from app.schemas.claude_extraction import BatchExtraction, ContactCandidate, VideoExtraction
 from app.services import claude_extraction, duplicates, ingestion, series_profile
-from app.services.catalogs import normalize_name
+from app.services.catalogs import normalize_name, program_key
 from app.services.pipeline import _adjust_confidence, _name_found_where
 
 logger = logging.getLogger(__name__)
@@ -49,6 +49,13 @@ _CONTACT_TYPE_SYNONYMS = {
 }
 
 
+def _evidence_in_text(evidence: str, video: Video) -> bool:
+    """La frase de evidencia aparece en el título o la descripción (sin importar mayúsculas, acentos
+    ni saltos de línea). Evita guardar un talento sustentado con una frase inventada."""
+    text = normalize_name(f"{video.title}\n{video.description or ''}")
+    return normalize_name(evidence) in text
+
+
 class ClaudeImportError(RuntimeError):
     """Fallo al importar; el mensaje indica módulo y función (nunca valores de contactos)."""
 
@@ -58,6 +65,8 @@ class VideoImport:
     """Qué hizo la importación de un video (solo conteos)."""
 
     guests: int = 0
+    categories: int = 0                   # invitados con talento propuesto y sustentado en el texto
+    categories_discarded: int = 0         # talentos descartados: la evidencia no está en el título ni la descripción
     contacts: int = 0
     doubtful_contacts: int = 0
     unassigned_contacts: int = 0
@@ -171,8 +180,8 @@ def _build_suggestion(
 ) -> StagingVideoSuggestion | None:
     program_name = new_program = None
     if extraction.program:
-        by_key = {normalize_name(n): n for n in db.scalars(select(Program.name).where(Program.is_active.is_(True)))}
-        program_name = by_key.get(normalize_name(extraction.program))
+        by_key = {program_key(n): n for n in db.scalars(select(Program.name).where(Program.is_active.is_(True)))}
+        program_name = by_key.get(program_key(extraction.program))
         new_program = None if program_name else extraction.program
     host_names = list(dict.fromkeys(h.name for h in extraction.hosts))
     doubtful = [{"name": d.name, "guess": "unknown", "reason": d.reason} for d in extraction.doubtful]
@@ -198,6 +207,7 @@ def import_video(
     origin = {"extractor": extractor, "instructions_version": instructions_version}
 
     guest_ids: dict[str, int] = {}
+    categories_by_key: dict[str, str] | None = None   # catálogo activo, solo si alguien propone talento
     for guest in extraction.guests:
         key = series_profile.compact(guest.name)
         if key in guest_ids:
@@ -206,10 +216,30 @@ def import_video(
             result.skipped_reviewed += 1
             continue
         found_title, found_description = _name_found_where(guest.name, video.title, video.description)
+        category = {}
+        if guest.category:
+            if not _evidence_in_text(guest.category_evidence, video):
+                logger.warning(
+                    "[app.services.claude_import.import_video] Video %s: la evidencia del talento de un invitado "
+                    "no está en el título ni la descripción: se descarta", video.id,
+                )
+                result.categories_discarded += 1
+            else:
+                if categories_by_key is None:
+                    categories_by_key = {
+                        normalize_name(n): n
+                        for n in db.scalars(select(GuestCategory.name).where(GuestCategory.is_active.is_(True)))
+                    }
+                canonical = categories_by_key.get(normalize_name(guest.category))
+                category = {
+                    "category_match": canonical or guest.category, "category_is_new_suggestion": canonical is None,
+                    "category_evidence": guest.category_evidence,
+                }
+                result.categories += 1
         candidate = StagingGuestCandidate(
             video_id=video.id, ingestion_run_id=run_id, extracted_name=guest.name,
             found_in_title=found_title, found_in_description=found_description, is_possible_group=False,
-            raw_confidence=guest.confidence,
+            **category, raw_confidence=guest.confidence,
             adjusted_confidence=_adjust_confidence(guest.confidence, found_title, found_description, False),
             evidence=guest.evidence or guest.name, extraction_method="llm", **origin,
         )

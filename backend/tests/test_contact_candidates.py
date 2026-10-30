@@ -29,8 +29,9 @@ def test_extrae_links_correos_handles_y_telefonos_con_su_tipo():
     assert _by_type(found, "handle") == ["@anaperez_oficial"]
 
 
-@pytest.mark.parametrize("phone", ["5512345678", "55 1234 5678", "55-1234-5678", "(55) 1234 5678".replace("(", "").replace(")", ""),
-                                   "555 123 4567", "+52 5512345678", "52 55 1234 5678"])
+@pytest.mark.parametrize("phone", ["5512345678", "55 1234 5678", "55-1234-5678", "(55) 1234 5678", "(55)1234-5678",
+                                   "(555) 123 4567", "555 123 4567", "+52 5512345678", "52 55 1234 5678",
+                                   "+52 (55) 1234 5678"])
 def test_reconoce_telefonos_mexicanos_de_10_digitos_con_o_sin_lada(phone):
     assert _by_type(cc.extract_candidates("t", f"Whatsapp {phone}"), "telefono")
 
@@ -152,3 +153,38 @@ def test_resolve_no_escribe_valores_en_los_logs(caplog):
     with caplog.at_level("WARNING"):
         cc.resolve_contacts(video, candidates)
     assert "ana_secreta" not in caplog.text and "1 sin evaluar" in caplog.text
+
+
+# --- paréntesis y letras con acento (ü, ñ) --------------------------------------------------
+
+def test_el_telefono_con_lada_entre_parentesis_se_guarda_tal_como_se_escribio():
+    found = cc.extract_candidates("t", "Reservas al (55) 1234 5678 con Ana")
+    assert _by_type(found, "telefono") == ["(55) 1234 5678"]
+
+
+def test_el_mismo_telefono_con_y_sin_parentesis_es_un_solo_contacto():
+    found = cc.extract_candidates("t", "Llama al (55) 1234 5678\nWhatsapp 5512345678")
+    assert len(_by_type(found, "telefono")) == 1
+
+
+@pytest.mark.parametrize("text", [
+    "Sale el (2024) en abierto", "Ver (12) y (34) 5678", "Capítulo (55) 1234", "Folio (55) 1234 56789",
+])
+def test_los_parentesis_no_vuelven_telefono_cualquier_numero(text):
+    assert not _by_type(cc.extract_candidates("t", text), "telefono")
+
+
+@pytest.mark.parametrize("handle", ["@pingüino_oficial", "@ñoño_arte", "@güero.perez", "@josé_rap", "@ana_perez"])
+def test_el_handle_con_letras_acentuadas_no_se_corta(handle):
+    assert _by_type(cc.extract_candidates("t", f"Sígueme en {handle} hoy"), "handle") == [handle]
+
+
+def test_el_handle_con_u_dieresis_no_deja_un_contacto_a_medias():
+    values = _values(cc.extract_candidates("t", "Búscalo en @pingüino_oficial"))
+    assert "@ping" not in values and "@pingüino_oficial" in values
+
+
+def test_un_correo_con_u_dieresis_no_se_toma_como_handle():
+    found = cc.extract_candidates("t", "Escríbele a güero.pérez@correo.com")
+    assert _by_type(found, "email") == ["güero.pérez@correo.com"]
+    assert _by_type(found, "handle") == []

@@ -26,9 +26,9 @@ logger = logging.getLogger(__name__)
 # del canal se descartan en código (contact_filters).
 # v5 = los contactos los saca la regex y Claude solo los asocia (ver contact_candidates): mismos
 # nombres que v3 dentro del ruido, pero contactos estables entre corridas. Es la versión por defecto.
-INSTRUCTIONS_VERSIONS = ("v1", "v2", "v3", "v4", "v5")
+INSTRUCTIONS_VERSIONS = ("v1", "v2", "v3", "v4", "v5", "v6")
 # Versiones donde la regex saca los contactos y Claude solo los asocia (ver contact_candidates).
-REGEX_CONTACT_VERSIONS = ("v5",)
+REGEX_CONTACT_VERSIONS = ("v5", "v6")
 INSTRUCTIONS_VERSION = "v5"
 PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
 INSTRUCTIONS_PATH = PROMPTS_DIR / f"extraction_instructions_{INSTRUCTIONS_VERSION}.md"
@@ -92,6 +92,7 @@ def build_user_prompt(
     videos: dict[str, dict], batch: list[str], contact_types: list[str] | None = None,
     own_accounts: list[str] | None = None, known_programs: list[str] | None = None,
     known_hosts: list[str] | None = None, contact_candidates: dict[str, list[dict]] | None = None,
+    known_categories: list[str] | None = None,
 ) -> str:
     """Mensaje con el lote: los videos y, si existen, tipos de contacto, cuentas propias y los
     programas y conductores ya validados (contexto de las instrucciones v2)."""
@@ -102,6 +103,7 @@ def build_user_prompt(
         "own_accounts": own_accounts or [],
         "known_programs": known_programs or [],
         "known_hosts": known_hosts or [],
+        "known_categories": known_categories or [],
         "videos": [
             {
                 "video_id": video_id,

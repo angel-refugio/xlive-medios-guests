@@ -1424,3 +1424,30 @@ pre {
     display: none;
   }
 }
+
+/* Re-contacto (Fase 6): insignia de tiempo sin salir; el texto de la insignia también informa */
+.result-recontact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+.badge.recontact-recent {
+  background: rgba(51, 175, 152, 0.14);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.badge.recontact-amber {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.badge.recontact-red {
+  background: rgba(255, 92, 92, 0.12);
+  border-color: var(--danger);
+  color: var(--danger);
+}

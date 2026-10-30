@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalogs import ContactType, GuestCategory, Program
 from app.models.contact import Contact
+from app.services.recontact import LEVEL_LABELS, months_text
 from app.services.search import MAX_PAGE_SIZE, search_guests
 from app.services.search_videos import search_videos
 
@@ -32,6 +33,9 @@ VIEWS = ("guests", "videos")
 SCOPE_LABELS = {"reviewed": "Revisados", "unreviewed": "Sin revisar", "both": "Revisados y sin revisar"}
 UNREVIEWED_NOTE = (
     "«Sin revisar» = propuesta de la IA que todavía no confirma una persona; no es un dato confirmado."
+)
+RECONTACT_NOTE = (
+    "«Última participación» es la del video revisado más reciente del invitado; en blanco si no tiene ninguna."
 )
 CONTACTS_NOTE = "Este archivo contiene datos de contacto protegidos: compártelo solo con quien corresponda."
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
@@ -139,6 +143,8 @@ def _summary(db: Session, filters: dict, total: int) -> list[str]:
             f"Publicados: {_format_date(filters.get('published_from')) or '…'} a "
             f"{_format_date(filters.get('published_to')) or '…'}"
         )
+    if filters.get("not_seen_months"):
+        lines.append(f"Sin salir hace {filters['not_seen_months']} meses o más")
     lines.append(f"Total: {total}")
     return lines
 
@@ -152,6 +158,13 @@ def build_table(db: Session, view: str, filters: dict) -> ExportTable:
     if view == "guests":
         return _guests_table(db, filters)
     return _videos_table(db, filters)
+
+
+def _last_participation_text(guest: dict) -> str:
+    """"05/05/2024 (hace 17 meses)"; vacío si el invitado no tiene participación revisada con fecha."""
+    if guest["last_participation_at"] is None:
+        return ""
+    return f"{_format_date(guest['last_participation_at'])} ({months_text(guest['months_since_last'])})"
 
 
 def _guests_table(db: Session, filters: dict) -> ExportTable:
@@ -172,20 +185,27 @@ def _guests_table(db: Session, filters: dict) -> ExportTable:
             ", ".join(c["name"] for c in g["categories"]),
             "" if g["approx_age"] is None else str(g["approx_age"]),
             g["borough"]["name"] if g["borough"] else "",
+            _last_participation_text(g),
+            LEVEL_LABELS.get(g["recontact_level"], ""),
             contacts.get(g["id"], []) if g["id"] is not None else [],
             participations,
         ])
     return ExportTable(
         title="X Live Medios — Invitados",
-        headers=["Estado", "Nombre", "Talento", "Edad", "Alcaldía", "Contactos", "Participaciones"],
+        headers=[
+            "Estado", "Nombre", "Talento", "Edad", "Alcaldía", "Última participación", "Seguimiento",
+            "Contactos", "Participaciones",
+        ],
         rows=rows,
         summary=_summary(db, filters, len(rows)),
-        notes=[UNREVIEWED_NOTE, CONTACTS_NOTE],
-        widths=[0.07, 0.14, 0.11, 0.05, 0.09, 0.19, 0.35],
+        notes=[UNREVIEWED_NOTE, CONTACTS_NOTE, RECONTACT_NOTE],
+        widths=[0.06, 0.12, 0.09, 0.04, 0.08, 0.1, 0.08, 0.15, 0.28],
     )
 
 
 def _videos_table(db: Session, filters: dict) -> ExportTable:
+    # "Sin salir hace" es un filtro de invitados: la búsqueda de videos no lo conoce.
+    filters = {k: v for k, v in filters.items() if k != "not_seen_months"}
     videos = _fetch_all(search_videos, db, filters)
     rows: list[list[Cell]] = []
     for v in videos:

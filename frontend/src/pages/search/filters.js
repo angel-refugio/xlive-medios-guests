@@ -11,12 +11,32 @@ export const VIEWS = [
   { value: "videos", label: "Por video", noun: "videos", endpoint: "/search/videos" },
 ];
 
+// "Sin salir hace": invitados que llevan este tiempo o más sin una participación revisada (solo por invitado).
+export const NOT_SEEN_OPTIONS = [
+  { value: "6", label: "6 meses o más" },
+  { value: "12", label: "12 meses o más" },
+  { value: "24", label: "24 meses o más" },
+];
+
+// Texto de la insignia de re-contacto (el color no es lo único que informa).
+export const RECONTACT_LABELS = {
+  recent: "Reciente",
+  amber: "6 meses o más sin salir",
+  red: "12 meses o más sin salir",
+};
+
+export function monthsText(months) {
+  if (months <= 0) return "este mes";
+  return months === 1 ? "hace 1 mes" : `hace ${months} meses`;
+}
+
 const numbers = (values) => values.map(Number).filter((n) => Number.isInteger(n) && n > 0);
 
 // Lee los filtros de la URL; lo que no se entiende se ignora (alcance por defecto: revisados).
 export function readFilters(params) {
   const scope = params.get("scope");
   const hasContacts = params.get("has_contacts");
+  const notSeen = params.get("not_seen_months");
   return {
     view: params.get("view") === "videos" ? "videos" : "guests",
     scope: SCOPES.some((s) => s.value === scope) ? scope : "reviewed",
@@ -27,6 +47,7 @@ export function readFilters(params) {
     contact_type_ids: numbers(params.getAll("contact_type_ids")),
     published_from: params.get("published_from") || "",
     published_to: params.get("published_to") || "",
+    not_seen_months: NOT_SEEN_OPTIONS.some((o) => o.value === notSeen) ? notSeen : "",
     page: Math.max(1, Number(params.get("page")) || 1),
   };
 }
@@ -41,6 +62,8 @@ export function activeFilterCount(filters) {
     filters.contact_type_ids.length,
     filters.published_from,
     filters.published_to,
+    // "Sin salir hace" solo existe en la vista por invitado.
+    filters.view === "videos" ? "" : filters.not_seen_months,
   ].filter(Boolean).length;
 }
 
@@ -55,6 +78,7 @@ export function toExportFilters(filters) {
     contact_type_ids: filters.contact_type_ids,
     published_from: filters.published_from || null,
     published_to: filters.published_to || null,
+    ...(filters.not_seen_months ? { not_seen_months: Number(filters.not_seen_months) } : {}),
   };
 }
 

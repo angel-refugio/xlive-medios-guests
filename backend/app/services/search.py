@@ -17,6 +17,12 @@ Los candidatos no tienen talento, edad, alcaldía ni contactos: si se filtra por
 datos, los candidatos sin registrar quedan fuera del resultado. Los contactos solo se cuentan:
 nunca se devuelven ni se buscan sus valores (contactos protegidos). Las copias de videos
 duplicados (📱) no aparecen en las participaciones.
+
+Re-contacto (Fase 6, ver `app.services.recontact`): cada invitado registrado trae su última
+participación REVISADA (sin filtrar por los videos de la búsqueda: es un dato del invitado) y cuánto
+tiempo lleva sin salir. El filtro `not_seen_months` deja a quienes llevan ese tiempo o más sin salir;
+quien no tiene participaciones revisadas con fecha queda fuera (no hay desde cuándo contar) y los
+candidatos sin registrar también.
 """
 import logging
 from datetime import date, datetime, time, timedelta, timezone
@@ -31,6 +37,7 @@ from app.models.ingestion import StagingGuestCandidate
 from app.models.participation import Participation
 from app.models.video import Video
 from app.services.catalogs import normalize_name
+from app.services.recontact import describe, months_ago
 from app.services.staging_review import duplicate_copy_clause
 
 logger = logging.getLogger(__name__)
@@ -125,6 +132,8 @@ def search_guests(
     event_borough_ids: list[int] | None = None,
     video_type_ids: list[int] | None = None,
     video_id: int | None = None,
+    not_seen_months: int | None = None,
+    today: date | None = None,
     page: int = 1,
     page_size: int = DEFAULT_PAGE_SIZE,
 ) -> tuple[list[dict], int]:
@@ -142,7 +151,12 @@ def search_guests(
         msg = f"El rango de fechas está al revés: {published_from} > {published_to}"
         logger.warning("[app.services.search.search_guests] %s", msg)
         raise SearchInputError(msg)
+    if not_seen_months is not None and not_seen_months < 1:
+        msg = f"'Sin salir hace' debe ser de al menos 1 mes: {not_seen_months}"
+        logger.warning("[app.services.search.search_guests] %s", msg)
+        raise SearchInputError(msg)
 
+    today = today or date.today()
     page = max(page, 1)
     page_size = min(max(page_size, 1), MAX_PAGE_SIZE)
     video_conds = _video_conditions(
@@ -155,7 +169,7 @@ def search_guests(
     not_copy = _not_copy_clause(db)
     guest_filters = _guest_filters(
         not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
-        contact_type_ids, video_conds,
+        contact_type_ids, video_conds, not_seen_months, today,
     )
     guest_keys = select(
         Guest.normalized_name.label("sort_key"), Guest.id.label("guest_id")
@@ -164,7 +178,7 @@ def search_guests(
     # Candidatos sin invitado registrado: no tienen talento, edad, alcaldía ni contactos.
     candidates_apply = with_candidates and not (
         category_ids or age_min is not None or age_max is not None or borough_id is not None
-        or contact_type_ids or has_contacts is True
+        or contact_type_ids or has_contacts is True or not_seen_months is not None
     )
     if candidates_apply:
         cand_filters = [
@@ -197,12 +211,23 @@ def search_guests(
         .order_by(keys.c.sort_key, keys.c.guest_id)
         .limit(page_size).offset((page - 1) * page_size)
     ).all()
-    return _build_results(db, page_rows, scope, video_conds, not_copy), total
+    return _build_results(db, page_rows, scope, video_conds, not_copy, today), total
+
+
+def _last_participation(not_copy):
+    """Fecha del video más reciente con participación revisada del invitado (subconsulta por invitado)."""
+    return (
+        select(func.max(Video.published_at))
+        .join(Participation, Participation.video_id == Video.id)
+        .where(Participation.guest_id == Guest.id, not_copy)
+        .correlate(Guest)
+        .scalar_subquery()
+    )
 
 
 def _guest_filters(
     not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
-    contact_type_ids, video_conds,
+    contact_type_ids, video_conds, not_seen_months=None, today=None,
 ) -> list:
     """Condiciones sobre `guests` para el alcance dado."""
     filters = []
@@ -244,6 +269,13 @@ def _guest_filters(
     elif video_conds:  # both
         filters.append(or_(real, _pending_candidate_of_guest(not_copy, *video_conds)))
 
+    if not_seen_months is not None:
+        # Última participación en o antes de la fecha de corte (el día de corte se incluye completo).
+        cutoff = months_ago(today, not_seen_months) + timedelta(days=1)
+        filters.append(
+            _last_participation(not_copy) < datetime.combine(cutoff, time.min, tzinfo=timezone.utc)
+        )
+
     live_contact = Contact.status != "rejected"
     if has_contacts is True:
         filters.append(exists().where(Contact.guest_id == Guest.id, live_contact))
@@ -278,7 +310,7 @@ def _newest_first(items: list[dict]) -> list[dict]:
 
 
 def _build_results(
-    db: Session, page_rows: list, scope: str, video_conds: list, not_copy
+    db: Session, page_rows: list, scope: str, video_conds: list, not_copy, today: date
 ) -> list[dict]:
     """Arma cada resultado de la página: invitados registrados y candidatos sin registrar."""
     guest_ids = [gid for _key, gid in page_rows if gid is not None]
@@ -330,6 +362,16 @@ def _build_results(
                 if video_id not in seen:
                     participations[gid].append(_participation(video, reviewed=False))
 
+    # Última participación revisada de cada invitado (no depende de los filtros de video de la búsqueda).
+    last_by_guest: dict[int, datetime | None] = {}
+    if guest_ids:
+        last_by_guest = dict(db.execute(
+            select(Participation.guest_id, func.max(Video.published_at))
+            .join(Video, Video.id == Participation.video_id)
+            .where(Participation.guest_id.in_(guest_ids), not_copy)
+            .group_by(Participation.guest_id)
+        ).all())
+
     contact_types: dict[int, dict[str, int]] = {gid: {} for gid in guest_ids}
     if guest_ids:
         for guest_id, type_name, count in db.execute(
@@ -353,6 +395,7 @@ def _build_results(
                 "borough": {"id": g.borough.id, "name": g.borough.name} if g.borough else None,
                 "contact_count": sum(contact_types[gid].values()),
                 "contact_types": sorted(contact_types[gid]),
+                **describe(last_by_guest.get(gid), today),
                 "participations": _newest_first(participations[gid]),
             })
         else:
@@ -365,6 +408,7 @@ def _build_results(
                 "borough": None,
                 "contact_count": 0,
                 "contact_types": [],
+                **describe(None, today),
                 "participations": _newest_first([
                     _participation(video, reviewed=False)
                     for video, _conf in pending_by_key[row_key].values()

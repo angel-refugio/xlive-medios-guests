@@ -28,7 +28,10 @@ export default function Search() {
   const query = params.toString();
   useEffect(() => {
     let cancelled = false;
-    const { view, ...apiFilters } = readFilters(new URLSearchParams(query));
+    const { view, ...allFilters } = readFilters(new URLSearchParams(query));
+    // "Sin salir hace" solo lo entiende la búsqueda por invitado.
+    const { not_seen_months: _notSeen, ...videoFilters } = allFilters;
+    const apiFilters = view === "guests" ? allFilters : videoFilters;
     setState({ data: null, error: "", view });
     api
       .get(VIEWS.find((v) => v.value === view).endpoint, apiFilters)

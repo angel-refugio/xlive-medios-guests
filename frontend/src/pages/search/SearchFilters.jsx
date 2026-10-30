@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NOT_SEEN_OPTIONS } from "./filters.js";
 
 // Lista de casillas para un filtro de varias opciones (basta con una: "cualquiera").
 function CheckList({ legend, items, selected, onChange, loading, error }) {
@@ -40,6 +41,8 @@ export default function SearchFilters({ filters, onChange, onClear, catalogs, op
   const { categories, programs, contactTypes } = catalogs;
   const talentOrContactOutOfScope =
     filters.scope !== "reviewed" && (filters.category_ids.length > 0 || filters.contact_type_ids.length > 0);
+  const byGuest = filters.view !== "videos";
+  const notSeenOutOfScope = filters.scope !== "reviewed" && byGuest && filters.not_seen_months !== "";
 
   return (
     <aside className={`search-filters${open ? " open" : ""}`} aria-label="Filtros de búsqueda">
@@ -121,6 +124,33 @@ export default function SearchFilters({ filters, onChange, onClear, catalogs, op
           />
         </label>
       </fieldset>
+
+      {byGuest && (
+        <fieldset className="filter-group">
+          <legend>Seguimiento</legend>
+          <label>
+            Sin salir hace
+            <select
+              value={filters.not_seen_months}
+              onChange={(e) => onChange({ not_seen_months: e.target.value })}
+            >
+              <option value="">Cualquiera</option>
+              {NOT_SEEN_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </fieldset>
+      )}
+
+      {notSeenOutOfScope && (
+        <p className="muted filter-note" role="note">
+          «Sin salir hace» solo cuenta a invitados registrados con participaciones revisadas: los sin
+          revisar quedan fuera mientras esté activo.
+        </p>
+      )}
 
       {talentOrContactOutOfScope && (
         <p className="muted filter-note" role="note">

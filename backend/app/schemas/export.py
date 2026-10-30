@@ -16,6 +16,8 @@ class ExportFilters(BaseModel):
     contact_type_ids: list[int] | None = None
     published_from: date | None = None
     published_to: date | None = None
+    # Re-contacto (Fase 6): solo aplica a la vista por invitado.
+    not_seen_months: int | None = Field(default=None, ge=1, le=600)
 
 
 class ExportRequest(BaseModel):

@@ -38,6 +38,11 @@ class SearchGuestOut(BaseModel):
     # Solo el número y los tipos ("ocultos por seguridad"); los valores nunca salen por aquí.
     contact_count: int
     contact_types: list[str]
+    # Re-contacto (Fase 6): última participación revisada y tiempo sin salir; None si no hay fecha
+    # (invitado sin revisar o sin participaciones revisadas).
+    last_participation_at: datetime | None = None
+    months_since_last: int | None = None
+    recontact_level: Literal["recent", "amber", "red"] | None = None
     participations: list[SearchParticipation]
 
 

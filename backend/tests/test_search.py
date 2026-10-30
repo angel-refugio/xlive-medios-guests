@@ -335,6 +335,7 @@ def test_result_shape_for_a_guest_with_everything(session):
         "categories": [{"id": singer.id, "name": "Cantante"}], "approx_age": 33,
         "borough": {"id": borough.id, "name": "Coyoacán"},
         "contact_count": 0, "contact_types": [], "participations": [],
+        "last_participation_at": None, "months_since_last": None, "recontact_level": None,
     }
 
 

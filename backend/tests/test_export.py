@@ -67,12 +67,17 @@ def test_guests_csv_has_bom_headers_and_one_row_per_guest(api_engine):
 
     assert media_type.startswith("text/csv") and rows == 2
     table = _rows(content)
-    assert table[0] == ["Estado", "Nombre", "Talento", "Edad", "Alcaldía", "Contactos", "Participaciones"]
+    assert table[0] == [
+        "Estado", "Nombre", "Talento", "Edad", "Alcaldía", "Última participación", "Seguimiento",
+        "Contactos", "Participaciones",
+    ]
     ana = table[1]
     assert ana[:5] == ["Revisado", "Ana Gómez", "Cantante", "30", ""]
-    assert ana[5] == "Instagram: @ana_secreta | Celular (manager): 5598765432"
-    assert "Entrevista con Ana (05/05/2024, Programa Uno) https://www.youtube.com/watch?v=yt1" == ana[6]
-    assert table[2][:2] == ["Revisado", "Beto Ruiz"] and table[2][5] == ""
+    assert ana[5].startswith("05/05/2024 (hace ") and ana[6] != ""
+    assert ana[7] == "Instagram: @ana_secreta | Celular (manager): 5598765432"
+    assert "Entrevista con Ana (05/05/2024, Programa Uno) https://www.youtube.com/watch?v=yt1" == ana[8]
+    # Beto no tiene participaciones: sin última participación y sin seguimiento.
+    assert table[2][:2] == ["Revisado", "Beto Ruiz"] and table[2][5:7] == ["", ""] and table[2][7] == ""
 
 
 def test_rejected_contacts_are_not_exported(api_engine):
@@ -89,7 +94,8 @@ def test_unreviewed_guests_are_marked(api_engine):
 
     assert rows == 3
     carlos = next(r for r in _rows(content) if r[1] == "Carlos Díaz")
-    assert carlos[0] == "Sin revisar" and "[Sin revisar]" in carlos[6]
+    assert carlos[0] == "Sin revisar" and "[Sin revisar]" in carlos[8]
+    assert carlos[5:7] == ["", ""]  # sin indicador de re-contacto en lo sin revisar
 
 
 def test_videos_csv(api_engine):
@@ -200,7 +206,7 @@ def test_pdf_trims_long_lists_but_csv_keeps_everything(api_engine):
 
         assert export_file(s, "guests", "pdf", {})[0].startswith(b"%PDF")  # sin LayoutError
         row = _rows(export_file(s, "guests", "csv", {})[0])[1]
-        assert row[6].count(" | ") == 59  # el CSV conserva las 60
+        assert row[8].count(" | ") == 59  # el CSV conserva las 60
 
 
 def test_csv_does_not_need_reportlab(api_engine):

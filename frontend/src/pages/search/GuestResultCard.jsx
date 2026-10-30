@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { RECONTACT_LABELS, monthsText } from "./filters.js";
 
 const VISIBLE_PARTICIPATIONS = 3;
 
@@ -66,6 +67,17 @@ export default function GuestResultCard({ guest }) {
           <dd>{guest.borough?.name || "sin dato"}</dd>
         </div>
       </dl>
+
+      {guest.recontact_level && (
+        <p className="result-recontact">
+          <span className={`badge recontact recontact-${guest.recontact_level}`}>
+            {RECONTACT_LABELS[guest.recontact_level]}
+          </span>
+          <span className="muted">
+            {`Última participación: ${formatDate(guest.last_participation_at)} (${monthsText(guest.months_since_last)})`}
+          </span>
+        </p>
+      )}
 
       <p className="result-contacts">{contactsLine(guest)}</p>
 

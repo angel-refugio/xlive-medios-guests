@@ -111,6 +111,22 @@ describe("layout", () => {
     expect(screen.queryByRole("link", { name: "Inicio" })).not.toBeInTheDocument();
   });
 
+  it("el botón de menú abre y cierra los enlaces (celular) y al elegir uno se cierra", async () => {
+    setToken("tok");
+    apiOk();
+    const user = userEvent.setup();
+    renderApp("/");
+    const toggle = await screen.findByRole("button", { name: "Abrir menú" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("navigation", { name: "Navegación principal" })).not.toHaveClass("open");
+    await user.click(toggle);
+    expect(screen.getByRole("button", { name: "Cerrar menú" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("navigation", { name: "Navegación principal" })).toHaveClass("open");
+    await user.click(screen.getByRole("link", { name: "Videos" }));
+    expect(await screen.findByRole("heading", { name: "Videos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir menú" })).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("Salir borra la sesión y vuelve al login", async () => {
     setToken("tok");
     apiOk();

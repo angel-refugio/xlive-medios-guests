@@ -127,6 +127,19 @@ describe("layout", () => {
     expect(screen.getByRole("button", { name: "Abrir menú" })).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("el logo con el nombre es un enlace a la pantalla principal (Buscar)", async () => {
+    setToken("tok");
+    apiOk();
+    const user = userEvent.setup();
+    renderApp("/guests");
+    const brand = await screen.findByRole("link", { name: "X Live Medios (inicio)" });
+    expect(brand).toHaveAttribute("href", "/search");
+    expect(brand.querySelector("img")).toHaveAttribute("src", "/logo-xlive.png");
+    expect(brand).toHaveTextContent("XLIVEMEDIOS");
+    await user.click(brand);
+    expect(await screen.findByRole("heading", { name: "Buscar" })).toBeInTheDocument();
+  });
+
   it("Salir borra la sesión y vuelve al login", async () => {
     setToken("tok");
     apiOk();

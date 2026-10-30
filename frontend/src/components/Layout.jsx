@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
 
 const LINKS = [
@@ -10,23 +10,17 @@ const LINKS = [
   { to: "/staging", label: "Staging Review" },
 ];
 
-// Logo + nombre. El logo solo aparece si existe frontend/public/logo.png (pendiente de recibirlo).
-function Brand() {
-  const [logoOk, setLogoOk] = useState(false);
+// Logo (frontend/public/logo-xlive.png) + nombre en HTML; todo el bloque lleva a la pantalla principal.
+function Brand({ onNavigate }) {
   return (
-    <span className="brand">
-      <img
-        className="brand-logo"
-        src="/logo.png"
-        alt=""
-        hidden={!logoOk}
-        onLoad={() => setLogoOk(true)}
-      />
-      <span className="brand-text">
-        <span className="brand-main">X LIVE</span>
+    <Link to="/search" className="brand" aria-label="X Live Medios (inicio)" onClick={onNavigate}>
+      <img className="brand-logo" src="/logo-xlive.png" alt="" />
+      <span className="brand-text" aria-hidden="true">
+        <span className="brand-main">X</span>
+        <span className="brand-main">LIVE</span>
         <span className="brand-sub">MEDIOS</span>
       </span>
-    </span>
+    </Link>
   );
 }
 
@@ -56,7 +50,7 @@ export default function Layout() {
       </div>
       <header className="navwrap">
         <div className="topbar">
-          <Brand />
+          <Brand onNavigate={() => setMenuOpen(false)} />
           <nav id="main-nav" className={menuOpen ? "open" : ""} aria-label="Navegación principal">
             {LINKS.map((link) => (
               <NavLink key={link.to} to={link.to} onClick={() => setMenuOpen(false)}>

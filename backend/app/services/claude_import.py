@@ -19,6 +19,7 @@ Reglas:
 """
 import json
 import logging
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -174,6 +175,29 @@ def _reviewed_keys(db: Session, video_id: int) -> tuple[set[str], set[str]]:
     return guests, contacts
 
 
+_SPELLINGS_KEY = "claude_import.new_program_spellings"
+
+
+def _canonical_new_program(db: Session, name: str) -> str:
+    """Un programa nuevo que ya se propuso con otra ortografía ("Rock and Rull" tras "Rock and Rul") reutiliza la
+    ortografía que más se ha propuesto, para que quien revisa vea UN solo nombre y cree el programa una vez.
+
+    Las ortografías se leen una vez por sesión (`db.info`) y se van sumando: así importar miles de videos no
+    vuelve a recorrer toda la tabla por cada video.
+    """
+    spellings = db.info.get(_SPELLINGS_KEY)
+    if spellings is None:
+        spellings = defaultdict(Counter)
+        for existing in db.scalars(select(StagingVideoSuggestion.new_program_name).where(
+                StagingVideoSuggestion.new_program_name.is_not(None))):
+            spellings[program_key(existing)][existing] += 1
+        db.info[_SPELLINGS_KEY] = spellings
+    group = spellings[program_key(name)]
+    chosen = group.most_common(1)[0][0] if group else name
+    group[chosen] += 1
+    return chosen
+
+
 def _build_suggestion(
     db: Session, video: Video, extraction: VideoExtraction, run_id: int | None,
     extractor: str, instructions_version: str,
@@ -182,7 +206,7 @@ def _build_suggestion(
     if extraction.program:
         by_key = {program_key(n): n for n in db.scalars(select(Program.name).where(Program.is_active.is_(True)))}
         program_name = by_key.get(program_key(extraction.program))
-        new_program = None if program_name else extraction.program
+        new_program = None if program_name else _canonical_new_program(db, extraction.program)
     host_names = list(dict.fromkeys(h.name for h in extraction.hosts))
     doubtful = [{"name": d.name, "guess": "unknown", "reason": d.reason} for d in extraction.doubtful]
     if not (program_name or new_program or host_names or doubtful):

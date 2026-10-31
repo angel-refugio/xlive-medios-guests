@@ -30,13 +30,21 @@ def normalize_name(name: str) -> str:
     return " ".join(without_accents.casefold().split())
 
 
-def program_key(name: str) -> str:
-    """Clave para encontrar un programa por su nombre aunque cambien los guiones o los espacios.
+# "&", "and" (y su errata "an") valen lo mismo que "y": "Raíz y Cultura" = "Raiz & Cultura" = "Rock & Riders" = "Rock and Riders".
+_CONNECTOR_RE = re.compile(r"&|\b(?:and|an)\b")
+_REPEATED_LETTER_RE = re.compile(r"([^\W\d_])\1+")
 
-    "Masculina-mente" y "Masculinamente" dan la misma clave (YouTube escribe el nombre de una forma y el
-    catálogo de otra). Solo sirve para buscar: no cambia lo que se guarda ni la regla de duplicados.
+
+def program_key(name: str) -> str:
+    """Clave para encontrar un programa por su nombre aunque cambie la forma de escribirlo.
+
+    Ignora acentos, mayúsculas, espacios, guiones y signos; trata "&", "and" y "y" como la misma palabra; y junta las
+    letras repetidas ("Rull" = "Rul"). "Masculina-mente" = "Masculinamente", "Raíz y Cultura" = "Raiz & Cultura" y
+    "Rock and Rul" = "Rock and Rull" = "Rock an Rul" (YouTube escribe el nombre de varias formas). Solo sirve para
+    buscar o agrupar: no cambia lo que se guarda ni la regla de duplicados de los catálogos.
     """
-    return re.sub(r"[\W_]+", "", normalize_name(name))
+    text = _CONNECTOR_RE.sub(" y ", normalize_name(name))
+    return _REPEATED_LETTER_RE.sub(r"\1", re.sub(r"[\W_]+", "", text))
 
 
 def _ensure_unique(db: Session, model, name: str, exclude_id: int | None = None) -> None:

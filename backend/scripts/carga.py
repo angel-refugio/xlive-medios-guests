@@ -100,8 +100,8 @@ def step_commands(args: argparse.Namespace) -> dict[str, list[str] | None]:
         report += ["--review-minutes", str(args.review_minutes)]
     return {
         "backup": None, "sync": sync, "extract": extract,
-        "import_dry": [str(pilot_dir(args.instructions)), "--dry-run"],
-        "import": [str(pilot_dir(args.instructions))],
+        "import_dry": [str(pilot_dir(args.instructions)), "--cohort", cohort, "--dry-run"],
+        "import": [str(pilot_dir(args.instructions)), "--cohort", cohort],
         "duplicates": ["--yes"], "report": report,
     }
 

@@ -81,7 +81,7 @@ def test_each_step_gets_the_arguments_of_the_lote(tmp_path):
     assert cmd["sync"][:6] == ["--name", "lote", "--mode", "mixed", "--count", "30"] and "--seed" in cmd["sync"]
     assert cmd["extract"][:5] == ["--from-db", "--with-catalog", "--instructions", "v6", "--cohort"]
     assert cohort in cmd["extract"] and cmd["extract"][cmd["extract"].index("--limit") + 1] == "5"
-    assert cmd["import_dry"][1:] == ["--dry-run"] and cmd["import"] == [cmd["import_dry"][0]]
+    assert cmd["import_dry"][1:] == ["--cohort", cohort, "--dry-run"] and cmd["import"] == [cmd["import_dry"][0], "--cohort", cohort]
     assert cmd["import"][0].endswith("pilot_v6_db")
     assert cmd["duplicates"] == ["--yes"]
     assert cmd["report"][cmd["report"].index("--review-minutes") + 1] == "48.0"

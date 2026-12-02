@@ -75,3 +75,18 @@ def test_reimportar_no_duplica(session, tmp_path):
 
 def test_extractor_api_se_acepta_en_la_linea_de_comandos(tmp_path):
     assert _args(tmp_path, "--extractor", "claude_api").extractor == "claude_api"
+
+
+def test_con_cohort_solo_importa_los_videos_de_esa_cohorte(session, tmp_path, capsys):
+    cohort = tmp_path / "tanda.json"
+    cohort.write_text(json.dumps({"youtube_ids": ["v2"]}), encoding="utf-8")
+    assert script.run(_args(tmp_path, "--create-missing", "--cohort", str(cohort)), session) == 0
+    assert "Videos importados: 1 (creados en la BD: 1)" in capsys.readouterr().out
+    assert [v for v in session.scalars(select(Video.youtube_video_id))] == ["v2"]
+
+
+def test_una_cohorte_ilegible_da_error_claro_con_el_modulo(tmp_path, capsys):
+    bad = tmp_path / "rota.json"
+    bad.write_text("{ no es json", encoding="utf-8")
+    assert script.main([str(_pilot_dir(tmp_path)), "--cohort", str(bad), "--dry-run"]) == 1
+    assert "load_cohort" in capsys.readouterr().err

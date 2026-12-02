@@ -352,11 +352,13 @@ def import_batch(
     return summary
 
 
-def load_claude_code_results(pilot_dir: Path) -> BatchExtraction:
+def load_claude_code_results(pilot_dir: Path, only_ids: set[str] | None = None) -> BatchExtraction:
     """Junta los lotes que dejó `run_claude_pilot` (modo Claude Code) en un solo `BatchExtraction`.
 
     Si un video aparece en varios archivos (corridas repetidas), gana el archivo más reciente.
     La versión de las instrucciones debe ser la misma en todos los archivos.
+    `only_ids` (ids de YouTube de una cohorte) deja solo esos videos: así una tanda grande no vuelve a
+    importar todo lo que ya había en la carpeta.
     """
     files = sorted(Path(pilot_dir).glob("batch_*.json"), key=lambda p: p.stat().st_mtime)
     if not files:
@@ -369,7 +371,8 @@ def load_claude_code_results(pilot_dir: Path) -> BatchExtraction:
             versions.add(data["instructions_version"])
             for raw in data["result"]["videos"]:
                 video = VideoExtraction.model_validate(raw)
-                videos[video.video_id] = video
+                if only_ids is None or video.video_id in only_ids:
+                    videos[video.video_id] = video
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise _fail("load_claude_code_results", f"Lote ilegible {path.name}: {exc}", exc) from exc
     if len(versions) != 1:

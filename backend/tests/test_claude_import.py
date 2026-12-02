@@ -326,3 +326,14 @@ def test_load_claude_code_results_no_mezcla_versiones(tmp_path):
     _write_batch(tmp_path, "batch_0002_b.json", [{"video_id": "v2"}], version="v5")
     with pytest.raises(ClaudeImportError, match="mezcla versiones"):
         ci.load_claude_code_results(tmp_path)
+
+
+def test_load_claude_code_results_con_only_ids_deja_solo_los_de_la_cohorte(tmp_path):
+    _write_batch(tmp_path, "batch_0001_a.json", [{"video_id": "v1"}, {"video_id": "v2"}, {"video_id": "v3"}])
+    batch = ci.load_claude_code_results(tmp_path, only_ids={"v1", "v3", "v9"})
+    assert sorted(v.video_id for v in batch.videos) == ["v1", "v3"]
+
+
+def test_load_claude_code_results_sin_only_ids_trae_todos(tmp_path):
+    _write_batch(tmp_path, "batch_0001_a.json", [{"video_id": "v1"}, {"video_id": "v2"}])
+    assert len(ci.load_claude_code_results(tmp_path).videos) == 2

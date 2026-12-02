@@ -12,6 +12,7 @@ pendientes de cada video y se conservan los ya aceptados o rechazados.
 Ejecutar desde backend/ (venv activo, `.env` cargado):
     python -m scripts.import_claude_results --dry-run                # simula y no guarda nada
     python -m scripts.import_claude_results --create-missing
+    python -m scripts.import_claude_results data/pilot_v6_db --cohort data/lotes/2026_1.json   # solo esa tanda
     python -m scripts.import_claude_results data/pilot_v5 --extractor claude_code
 """
 import argparse
@@ -25,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.db.session import make_engine, make_session_factory
 from app.services import claude_extraction, claude_import
 from app.services.claude_import import ClaudeImportError
+from scripts.sync_videos import SyncError, load_cohort
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +49,8 @@ def load_video_metadata(samples_dir: Path) -> dict[str, dict]:
 
 
 def run(args: argparse.Namespace, db: Session) -> int:
-    batch = claude_import.load_claude_code_results(args.pilot_dir)
+    only_ids = set(load_cohort(args.cohort)["youtube_ids"]) if args.cohort else None
+    batch = claude_import.load_claude_code_results(args.pilot_dir, only_ids=only_ids)
     metadata = load_video_metadata(args.samples_dir) if args.create_missing else None
     summary = claude_import.import_batch(
         db, batch, extractor=args.extractor, video_metadata=metadata,
@@ -82,6 +85,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--create-missing", action="store_true",
                    help="Crear los videos que no estén en la BD con los metadatos de --samples-dir")
     p.add_argument("--dry-run", action="store_true", help="Simular: no guarda nada")
+    p.add_argument("--cohort", type=Path, default=None,
+                   help="Importar solo los videos de esta cohorte (data/lotes/<nombre>.json de sync_videos)")
     return p
 
 
@@ -92,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with make_session_factory(make_engine())() as db:
             return run(args, db)
-    except ClaudeImportError as exc:
+    except (ClaudeImportError, SyncError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 

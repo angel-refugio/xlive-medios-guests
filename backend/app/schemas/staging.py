@@ -128,7 +128,7 @@ class ContactCandidateAccept(BaseModel):
 # --- Revisión por video (Staging Review rediseñado) ----------------------------
 
 ReviewFilter = Literal[
-    "pending", "with_contacts", "doubtful_contacts", "no_candidates", "no_guests", "short",
+    "pending", "with_guests", "with_contacts", "doubtful_contacts", "no_candidates", "no_guests", "short",
     "reviewed", "duplicates",
 ]
 
@@ -219,6 +219,7 @@ class ReviewCounts(BaseModel):
     """Cuántos videos hay en cada filtro (los contadores de la barra superior)."""
 
     pending: int
+    with_guests: int
     with_contacts: int
     doubtful_contacts: int
     no_candidates: int

@@ -9,6 +9,7 @@ import { canCreateTypeFrom, confidencePercent, matchRelationshipId, sameName, ty
 // Los filtros de la barra superior; cada uno muestra cuántos videos tiene.
 const FILTERS = [
   { key: "pending", label: "Pendientes", empty: "No hay videos con invitados candidatos por revisar." },
+  { key: "with_guests", label: "Con invitados propuestos", empty: "No hay videos con invitados propuestos por revisar." },
   { key: "with_contacts", label: "Con contactos", empty: "No hay videos con contactos candidatos por revisar." },
   { key: "doubtful_contacts", label: "Contactos dudosos", empty: "No hay videos con contactos dudosos por revisar." },
   { key: "no_candidates", label: "Sin candidatos", empty: "No hay videos sin candidatos." },

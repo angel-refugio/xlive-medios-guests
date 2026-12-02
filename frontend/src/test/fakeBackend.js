@@ -479,6 +479,7 @@ export function createFakeBackend({
     const pendingSuggestion = (videoId) => db.suggestions.find((s) => s.video_id === videoId && (s.status ?? "pending") === "pending");
     const reviewFilters = {
       pending: (v) => pendingGuests(v.id).length > 0 || Boolean(pendingSuggestion(v.id)),
+      with_guests: (v) => pendingGuests(v.id).length > 0,
       with_contacts: (v) => pendingContacts(v.id).length > 0,
       doubtful_contacts: (v) => pendingContacts(v.id).some((c) => c.doubtful),
       no_candidates: (v) =>

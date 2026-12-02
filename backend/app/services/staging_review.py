@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
 REVIEW_FILTERS = (
-    "pending", "with_contacts", "doubtful_contacts", "no_candidates", "no_guests", "short",
+    "pending", "with_guests", "with_contacts", "doubtful_contacts", "no_candidates", "no_guests", "short",
     "reviewed", "duplicates",
 )
 # Menos de este tiempo el video es casi seguro un intro: solo aporta el título. Un video sin
@@ -118,6 +118,9 @@ def _filter_clause(review_filter: str):
     if review_filter == "pending":
         # Pendiente = invitados candidatos o una sugerencia de programa/conductores sin revisar.
         return or_(_pending_guest_exists(), _pending_suggestion_exists())
+    if review_filter == "with_guests":
+        # Solo videos con al menos un invitado candidato sin revisar (sin los que traen únicamente programa/conductor).
+        return _pending_guest_exists()
     if review_filter == "with_contacts":
         return _pending_contact_exists()
     if review_filter == "doubtful_contacts":

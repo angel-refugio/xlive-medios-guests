@@ -93,7 +93,7 @@ def test_counts_per_filter(api_client, api_engine):
 
     assert api_client.get("/staging/review/counts").json() == {
         # "Duplicado" es la copia de "Con invitados": no cuenta en nada salvo en duplicados.
-        "pending": 1, "with_contacts": 1, "doubtful_contacts": 0, "no_candidates": 1,
+        "pending": 1, "with_guests": 1, "with_contacts": 1, "doubtful_contacts": 0, "no_candidates": 1,
         "no_guests": 1, "short": 0, "reviewed": 0, "duplicates": 1,
     }
 
@@ -842,3 +842,31 @@ def test_a_video_with_only_doubtful_names_counts_as_pending(api_client, api_engi
         s.add(StagingVideoSuggestion(video_id=video_id, doubtful_names=[{"name": "Frankgogo", "guess": "unknown"}]))
         s.commit()
     assert api_client.get("/staging/review/counts").json()["pending"] == 1
+
+
+def test_with_guests_filter_leaves_out_videos_that_only_have_a_program_suggestion(api_client, api_engine):
+    """«Pendientes» incluye lo que solo trae programa/conductor; «Con invitados propuestos» no."""
+    _seed_video(api_engine, "v1", "Con invitado", guests=[("Ana", 0.9)])
+    solo_programa, _ = _seed_video(api_engine, "v2", "Solo programa")
+    _seed_suggestion(api_engine, solo_programa, hosts=["Raúl"])
+    _seed_video(api_engine, "v3", "Solo contacto", contacts=[("correo", "a@b.com")])
+    _seed_video(api_engine, "v4", "Sin invitados", status="no_guests")
+
+    assert _titles(api_client, "pending") == ["Con invitado", "Solo programa"]
+    assert _titles(api_client, "with_guests") == ["Con invitado"]
+    counts = api_client.get("/staging/review/counts").json()
+    assert counts["pending"] == 2 and counts["with_guests"] == 1
+
+
+def test_with_guests_filter_does_not_list_duplicate_copies_nor_short_videos(api_client, api_engine):
+    original, _ = _seed_video(api_engine, "v1", "Original", guests=[("Ana", 0.9)])
+    _seed_video(api_engine, "v2", "Copia", duplicate_of=original, guests=[("Ana", 0.9)])
+    _seed_video(api_engine, "v3", "Corto", duration=30, guests=[("Luis", 0.9)])
+    assert _titles(api_client, "with_guests") == ["Original"]
+
+
+def test_with_guests_filter_respects_the_title_search(api_client, api_engine):
+    _seed_video(api_engine, "v1", "Con Las Estrellas: Ana", guests=[("Ana", 0.9)])
+    _seed_video(api_engine, "v2", "El Mechero: Beto", guests=[("Beto", 0.9)])
+    body = api_client.get("/staging/review/videos", params={"filter": "with_guests", "q": "Mechero"}).json()
+    assert [v["title"] for v in body["items"]] == ["El Mechero: Beto"]

@@ -96,6 +96,19 @@ describe("Revisión por video", () => {
     expect(within(card).getByText("Texto de la descripción")).toBeInTheDocument();
   });
 
+  it("el botón «Con invitados propuestos» cuenta y lista solo videos con invitados candidatos", async () => {
+    createFakeBackend({ videos: [video1, noGuestsVideo], guestCandidates: [guestCandidate1] });
+    const user = userEvent.setup();
+    renderApp("/staging/review");
+    await screen.findByRole("article", { name: "con Karimm Kury" });
+    const filters = within(await screen.findByRole("group", { name: "Filtros de revisión" }));
+    expect(await filters.findByRole("button", { name: /^Con invitados propuestos/ })).toHaveTextContent("1");
+
+    await user.click(filters.getByRole("button", { name: /^Con invitados propuestos/ }));
+    expect(await screen.findByRole("article", { name: "con Karimm Kury" })).toBeInTheDocument();
+    expect(screen.queryByRole("article", { name: "Resumen semanal" })).not.toBeInTheDocument();
+  });
+
   it("los filtros muestran contadores y cambian la lista", async () => {
     createFakeBackend({ videos: [video1, noGuestsVideo], guestCandidates: [guestCandidate1] });
     const user = userEvent.setup();

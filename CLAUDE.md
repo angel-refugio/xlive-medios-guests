@@ -38,12 +38,12 @@ Organización: categoría, tipo de talento, edad, alcaldía, programa y temporad
 - Usuario único de la app: "administrador" con todos los permisos (por ahora)
 - Fuente de datos: YouTube Data API v3
 
-## Roadmap (fase activa: 6, solo la opción A hecha — plan en `docs/PHASE6_PLAN.md`; la opción B (registro de contactos del equipo) no empieza sin acuerdo del usuario; fase 4 en `docs/PHASE4_PLAN.md`; fase 3 en `docs/PHASE3_PLAN.md`; fase 2 en `docs/PHASE2_PLAN.md`)
+## Roadmap (fase 6 cerrada con la opción A — plan en `docs/PHASE6_PLAN.md`; la opción B (registro de contactos del equipo) fue descartada por el usuario el 2026-12-02; siguiente: Fase 7 solo con acuerdo del usuario; fase 4 en `docs/PHASE4_PLAN.md`; fase 3 en `docs/PHASE3_PLAN.md`; fase 2 en `docs/PHASE2_PLAN.md`)
 1. Diseño y fundación (modelo de datos, arquitectura, entorno) — completada
 2. Autenticación y CRUD base — completada
 3. Pipeline de ingesta (ETL con IA) + Staging Review — completada (2026-10-12); **pendiente: actualizar las instrucciones a v6 en cuanto se revisen ~100 videos y antes de la carga masiva (Fase 7)**
 4. Buscador y filtros — completada (2026-10-16)
 5. Exportación a CSV y PDF (tablas), con contraseña del admin — completada (2026-10-16)
-6. Seguimiento de re-contacto — **opción A completada (2026-10-30)**: tiempo sin salir (última participación, insignia, filtro y columnas en la exportación); **opción B pendiente** (registro de contactos reales del equipo, por confirmar con el Ing.)
+6. Seguimiento de re-contacto — **opción A completada (2026-10-30)**: tiempo sin salir (última participación, insignia, filtro y columnas en la exportación); **opción B descartada (2026-12-02)**: no se implementa el registro de contactos del equipo
 7. Carga histórica masiva
 8. Pulido, pruebas y entrega

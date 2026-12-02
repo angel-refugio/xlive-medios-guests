@@ -1,6 +1,6 @@
 # Plan — Fase 6: Seguimiento de re-contacto
 
-**Estado: opción A completada el 2026-10-30. La opción B (registro de contactos del equipo) no se ha empezado:** no se hace sin acuerdo del usuario y sin confirmar con el Ing. Israel que el equipo la va a usar. Pruebas: backend 854, frontend 213.
+**Estado: opción A completada el 2026-10-30. La opción B (registro de contactos del equipo) fue DESCARTADA por el usuario el 2026-12-02: no se implementa.** La fase 6 queda cerrada con la opción A. Pruebas al cerrar la opción A: backend 854, frontend 213.
 
 ## Objetivo
 
@@ -25,7 +25,7 @@ Todo se calcula con datos que ya existen; no hay tablas ni migraciones nuevas.
 - Los meses son completos (de 30 de octubre a 29 de noviembre son 0 meses). El filtro y la insignia usan la misma regla.
 - Sin indicador en lo sin revisar (decisión del usuario): una propuesta de la IA no es un dato confirmado.
 
-## Opción B (pendiente, sin empezar)
+## Opción B (descartada el 2026-12-02, no se implementa)
 
 Registrar los contactos reales que hace el equipo: cuándo se contactó a un invitado, quién, por qué medio y qué respondió. Requiere tabla nueva, pantalla y pruebas. Antes hay que confirmar con el Ing. si el equipo lo usaría; el 2026-10-30 el usuario informó que no existe ninguna lista de contactos, ni física ni digital, y que las descripciones de YouTube no traen redes ni contactos (la plantilla no se ha usado).
 

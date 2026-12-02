@@ -29,13 +29,20 @@ contexto, no como lista cerrada:
   no es el suyo va en `guests`.
 - Para quien no está en `known_hosts`, sigue valiendo lo de siempre: conductor es quien presenta
   la serie de forma recurrente, y debe sustentarse con el texto.
-- Nunca agregues un nombre del catálogo a un video si el texto de ese video (o de otros videos
-  del mismo lote de la misma serie) no lo sustenta.
+- Nunca agregues un nombre del catálogo a un video si el texto de ESE video no lo nombra. Que un
+  conductor sea el habitual de la serie no basta: sin su nombre en el título o la descripción de
+  ese video, `hosts` va vacío (el programa del video ya dice la serie; la persona que revisa
+  sabe quién la conduce). Puedes reconocer a un conductor que se repite entre los videos del
+  lote solo cuando su nombre aparece escrito en el texto de cada video donde lo devuelves.
 
 ## Qué extraer por video
 - `program`: nombre de la serie o programa tal como aparece en el texto, o `null`.
 - `guests`: personas invitadas (nombre propio o nombre artístico). Lo que va después de los dos
   puntos en el título es invitado aunque parezca una banda o un tema.
+  - El nombre de la serie o del programa NUNCA es un invitado, aunque esté en mayúsculas, en un
+    hashtag o junto a la palabra "presenta" (por ejemplo "Rock And Rul" o "Inzzania TV").
+  - No pongas marcadores de relleno ("XXX", "Invitado", "Sin nombre", "N/A") ni nombres genéricos
+    ("el público", "los asistentes"). Si el texto no da un nombre propio, no hay invitado.
 - `hosts`: conductores del programa. Un conductor es quien presenta la serie de forma
   recurrente; si aparece como invitado en un video concreto, ponlo en `guests`.
 - `category` y `category_evidence` de cada invitado: su talento, solo si el texto lo dice (ver

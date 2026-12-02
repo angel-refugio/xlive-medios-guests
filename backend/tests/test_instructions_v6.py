@@ -108,3 +108,17 @@ def test_a_real_run_from_the_db_sends_the_real_catalogs_to_claude(tmp_path, sess
     assert payload["known_hosts"] == ["Raúl"] and payload["known_categories"] == ["Actor", "Cantante"]
     saved = json.loads(next((tmp_path / "pilot").glob("batch_*.json")).read_text(encoding="utf-8"))
     assert saved["instructions_version"] == "v6" and saved["with_catalog"] is True
+
+
+# --- ajustes tras el ensayo de 150 videos (2026-10-30) -----------------------------------------------------
+
+def test_v6_requires_the_host_name_in_that_videos_text():
+    text = ce.load_instructions(version="v6")
+    assert "ESE video no lo nombra" in text
+    assert "`hosts` va vacío" in text
+
+
+def test_v6_never_takes_the_series_name_or_filler_as_a_guest():
+    text = ce.load_instructions(version="v6")
+    assert "NUNCA es un invitado" in text
+    assert "XXX" in text and "nombres genéricos" in text

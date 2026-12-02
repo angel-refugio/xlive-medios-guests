@@ -247,3 +247,58 @@ def test_load_cohort_errors_name_the_module(tmp_path):
 def test_main_rejects_nonsense_counts(capsys):
     assert sv.main(["--name", "x", "--count", "0"]) == 1
     assert "--count" in capsys.readouterr().err
+
+
+# --- periodo (--since / --until): cargar por tandas y dejar 2020–2021 para después --------------------------------
+
+def _years(*years: int) -> list[dict]:
+    return [_raw(i, published_at=f"{y}-06-15T12:00:00Z") for i, y in enumerate(years)]
+
+
+def test_in_period_includes_since_and_excludes_until():
+    raw = lambda d: {"published_at": f"{d}T10:00:00Z"}  # noqa: E731
+    assert sv.in_period(raw("2022-01-01"), "2022-01-01", "2022-07-01")
+    assert sv.in_period(raw("2022-06-30"), "2022-01-01", "2022-07-01")
+    assert not sv.in_period(raw("2022-07-01"), "2022-01-01", "2022-07-01")
+    assert not sv.in_period(raw("2021-12-31"), "2022-01-01", None)
+    assert sv.in_period(raw("2030-01-01"), "2022-01-01", None) and sv.in_period(raw("1999-01-01"), None, "2022-01-01")
+
+
+def test_in_period_without_publication_date_is_out_only_when_a_period_is_given():
+    assert sv.in_period({"published_at": None}, None, None)
+    assert not sv.in_period({"published_at": None}, "2022-01-01", None)
+
+
+def test_since_leaves_out_the_older_videos_and_they_stay_available_for_later(session, channel, tmp_path):
+    channel(_years(2026, 2022, 2021, 2020))
+    assert sv.run(_args(tmp_path, "--mode", "all", "--since", "2022-01-01"), session, None, "key") == 0
+    assert _ids(session) == ["v000", "v001"]
+    # Después se agregan los de 2020–2021 con otro lote: lo ya cargado no se repite.
+    sv.run(_args(tmp_path, "--mode", "all", "--name", "viejos", "--until", "2022-01-01"), session, None, "key")
+    assert _ids(session) == ["v000", "v001", "v002", "v003"]
+
+
+def test_a_half_year_period_takes_only_that_half_and_is_saved_in_the_cohort(session, channel, tmp_path):
+    channel([_raw(1, published_at="2022-03-01T00:00:00Z"), _raw(2, published_at="2022-09-01T00:00:00Z")])
+    sv.run(_args(tmp_path, "--mode", "all", "--since", "2022-01-01", "--until", "2022-07-01"), session, None, "key")
+    cohort = sv.load_cohort(tmp_path / "lote.json")
+    assert cohort["youtube_ids"] == ["v001"] and cohort["since"] == "2022-01-01" and cohort["until"] == "2022-07-01"
+
+
+def test_a_period_with_nothing_is_reported_and_writes_nothing(session, channel, tmp_path, capsys):
+    channel(_years(2020, 2021))
+    assert sv.run(_args(tmp_path, "--mode", "all", "--since", "2022-01-01"), session, None, "key") == 0
+    assert "No hay videos nuevos en ese periodo" in capsys.readouterr().out and not (tmp_path / "lote.json").exists()
+
+
+def test_a_period_works_with_the_random_modes_too(session, channel, tmp_path):
+    channel(_years(*([2021] * 10 + [2023] * 10)))
+    sv.run(_args(tmp_path, "--mode", "random", "--count", "5", "--seed", "1", "--since", "2022-01-01"), session, None, "key")
+    assert all(int(i[1:]) >= 10 for i in _ids(session)) and len(_ids(session)) == 5
+
+
+@pytest.mark.parametrize("bad", ["2022", "01-01-2022", "2022-13-01", "ayer"])
+def test_a_bad_date_is_a_clear_error_with_the_module(session, channel, tmp_path, bad):
+    channel(_years(2023))
+    with pytest.raises(sv.SyncError, match=r"parse_date.*--since"):
+        sv.run(_args(tmp_path, "--mode", "all", "--since", bad), session, None, "key")

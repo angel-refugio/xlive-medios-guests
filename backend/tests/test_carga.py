@@ -240,3 +240,17 @@ def test_backup_without_docker_fails_before_creating_anything(tmp_path, monkeypa
     with pytest.raises(carga.CargaError, match="docker"):
         carga.backup_database("pg-contenedor", "lote30", tmp_path / "nuevo", _runner(b""))
     assert not (tmp_path / "nuevo").exists()
+
+
+def test_since_and_until_are_passed_to_the_sync_step(tmp_path):
+    args = carga.build_parser().parse_args(
+        ["--name", "2022_1", "--mode", "all", "--since", "2022-01-01", "--until", "2022-07-01", "--lotes-dir", str(tmp_path)]
+    )
+    sync = carga.step_commands(args)["sync"]
+    assert sync[sync.index("--since") + 1] == "2022-01-01" and sync[sync.index("--until") + 1] == "2022-07-01"
+
+
+def test_without_a_period_the_sync_step_gets_no_dates(tmp_path):
+    args = carga.build_parser().parse_args(["--name", "lote", "--lotes-dir", str(tmp_path)])
+    sync = carga.step_commands(args)["sync"]
+    assert "--since" not in sync and "--until" not in sync

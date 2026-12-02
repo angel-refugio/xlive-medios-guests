@@ -12,7 +12,11 @@ Modos (`--mode`):
   `--edge` casos difíciles a propósito (sin descripción, con contactos, duplicado 📱, corto, de antes de 2022).
 - `random`: todos al azar.   - `newest`: los más recientes.   - `all`: todos los nuevos del canal (carga masiva).
 
+Periodo (`--since` / `--until`, fechas AAAA-MM-DD; `--until` NO se incluye): limita la carga a los videos publicados
+en ese rango, para cargar por tandas (2022-1, 2022-2…) y dejar 2020–2021 para después si se necesitan.
+
 Ejecutar desde backend/ (venv activo, `.env` con YOUTUBE_API_KEY):
+    python -m scripts.sync_videos --name 2022_1 --mode all --since 2022-01-01 --until 2022-07-01
     python -m scripts.sync_videos --name lote30 --count 30 --seed 7
     python -m scripts.sync_videos --name lote30 --count 30 --dry-run      # elige y muestra, no guarda
     python -m scripts.sync_videos --name carga --mode all                 # carga masiva
@@ -79,6 +83,25 @@ def load_cohort(path: Path) -> dict:
     return data
 
 
+def parse_date(value: str | None, option: str) -> str | None:
+    """Valida una fecha AAAA-MM-DD de `--since`/`--until` y la devuelve igual; `None` si no se pasó."""
+    if value is None:
+        return None
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+    except ValueError as exc:
+        raise _fail("parse_date", f"{option} debe ser una fecha AAAA-MM-DD, no {value!r}") from exc
+    return value
+
+
+def in_period(raw: dict, since: str | None, until: str | None) -> bool:
+    """¿El video se publicó dentro del periodo? `until` no se incluye. Sin fecha de publicación: fuera si hay periodo."""
+    day = (raw.get("published_at") or "")[:10]
+    if not day:
+        return since is None and until is None
+    return (since is None or day >= since) and (until is None or day < until)
+
+
 def classify(raw: dict, ignored: list[str]) -> list[str]:
     """Clases de caso difícil a las que pertenece un video (metadatos crudos de YouTube)."""
     title, description = raw.get("title") or "", raw.get("description") or ""
@@ -137,17 +160,37 @@ def run(args: argparse.Namespace, db: Session, client: httpx.Client, api_key: st
         print("No hay videos nuevos.")
         return 0
 
+    since = parse_date(getattr(args, "since", None), "--since")
+    until = parse_date(getattr(args, "until", None), "--until")
+    cache: dict[str, dict] = {}
+    if since or until:
+        try:
+            cache = {d["id"]: d for d in youtube_client.get_video_details(client, api_key, new_ids)}
+        except YouTubeError as exc:
+            raise _fail("run", f"No se pudieron leer las fechas de los videos: {exc}") from exc
+        new_ids = [i for i in new_ids if i in cache and in_period(cache[i], since, until)]
+        print(f"Periodo {since or 'inicio'} a {until or 'hoy'}: {len(new_ids)} videos nuevos dentro del rango")
+        if not new_ids:
+            print("No hay videos nuevos en ese periodo.")
+            return 0
+
+    def fetch(ids: list[str]) -> list[dict]:
+        missing = [i for i in ids if i not in cache]
+        if missing:
+            cache.update({d["id"]: d for d in youtube_client.get_video_details(client, api_key, missing)})
+        return [cache[i] for i in ids if i in cache]
+
     rng = random.Random(args.seed)
     ignored = contact_filters.load_ignored_patterns()
     composition: dict = {}
     try:
         if args.mode == "all":
-            details = youtube_client.get_video_details(client, api_key, new_ids)
+            details = fetch(new_ids)
         elif args.mode == "newest":
-            details = youtube_client.get_video_details(client, api_key, new_ids[:args.count])
+            details = fetch(new_ids[:args.count])
         else:
             pool_ids = rng.sample(new_ids, min(len(new_ids), max(args.pool, args.count)))
-            pool = youtube_client.get_video_details(client, api_key, pool_ids)
+            pool = fetch(pool_ids)
             if args.mode == "random":
                 details = rng.sample(pool, min(args.count, len(pool)))
             else:
@@ -175,7 +218,7 @@ def run(args: argparse.Namespace, db: Session, client: httpx.Client, api_key: st
 
     cohort = {
         "name": args.name, "created_at": datetime.now(timezone.utc).isoformat(), "mode": args.mode,
-        "seed": args.seed, "youtube_ids": [d["id"] for d in details], **composition,
+        "seed": args.seed, "since": since, "until": until, "youtube_ids": [d["id"] for d in details], **composition,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(cohort, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -191,6 +234,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--edge", type=int, default=6, help="Casos difíciles a propósito (solo --mode mixed)")
     p.add_argument("--pool", type=int, default=DEFAULT_POOL, help="Videos nuevos entre los que se elige")
     p.add_argument("--seed", type=int, default=None, help="Semilla del azar (para repetir la elección)")
+    p.add_argument("--since", default=None, help="Solo videos publicados desde esta fecha (AAAA-MM-DD, incluida)")
+    p.add_argument("--until", default=None, help="Solo videos publicados antes de esta fecha (AAAA-MM-DD, no incluida)")
     p.add_argument("--handle", default=CHANNEL_HANDLE)
     p.add_argument("--lotes-dir", type=Path, default=LOTES_DIR)
     p.add_argument("--dry-run", action="store_true", help="Elegir y mostrar; no guardar")

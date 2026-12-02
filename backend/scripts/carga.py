@@ -21,6 +21,7 @@ Ejecutar desde backend/ (venv activo, `.env` cargado, Docker arriba):
     python -m scripts.carga --name lote30 --from-step extract                        # retomar tras un fallo
     python -m scripts.carga --name lote30 --only report --review-minutes 48
     python -m scripts.carga --name carga --mode all --yes                            # carga masiva
+    python -m scripts.carga --name 2022_1 --mode all --since 2022-01-01 --until 2022-07-01 --yes   # un semestre
 """
 import argparse
 import json
@@ -84,6 +85,9 @@ def step_commands(args: argparse.Namespace) -> dict[str, list[str] | None]:
             "--lotes-dir", str(args.lotes_dir)]
     if args.seed is not None:
         sync += ["--seed", str(args.seed)]
+    for option in ("since", "until"):
+        if getattr(args, option, None):
+            sync += [f"--{option}", getattr(args, option)]
     if args.force:
         sync.append("--force")
     extract = ["--from-db", "--with-catalog", "--instructions", args.instructions, "--cohort", cohort,
@@ -185,6 +189,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--count", type=int, default=30)
     p.add_argument("--edge", type=int, default=6, help="Casos difíciles a propósito (modo mixed)")
     p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--since", default=None, help="Solo videos desde esta fecha (AAAA-MM-DD, incluida)")
+    p.add_argument("--until", default=None, help="Solo videos antes de esta fecha (AAAA-MM-DD, no incluida)")
     p.add_argument("--force", action="store_true", help="Sobrescribir la cohorte si el lote ya existe")
     p.add_argument("--instructions", choices=run_claude_pilot.claude_extraction.INSTRUCTIONS_VERSIONS,
                    default=DEFAULT_INSTRUCTIONS)

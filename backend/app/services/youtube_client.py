@@ -10,6 +10,11 @@ import httpx
 
 logger = logging.getLogger(__name__)
 
+# `httpx` registra en INFO la URL completa de cada petición, y esa URL lleva `key=<clave de YouTube>`.
+# Se silencia aquí (nivel del propio logger, no depende de quién llame a basicConfig) para que la clave
+# nunca llegue a la consola ni a un archivo de log.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
 _DURATION_RE = re.compile(
     r"^P(?:(?P<days>\d+)D)?T?(?:(?P<hours>\d+)H)?(?:(?P<minutes>\d+)M)?(?:(?P<seconds>\d+)S)?$"
 )

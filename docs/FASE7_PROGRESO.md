@@ -1,6 +1,6 @@
 # Fase 7 — Carga histórica masiva: progreso
 
-**Estado al 2026-12-02:** en curso. Se decidió cargar **desde 2022 en adelante**, por semestres, del más reciente al más viejo. Lo de **2023 y anteriores queda pendiente** (se retoma en otra sesión). Los videos de 2020–2021 se dejaron fuera a propósito y se pueden agregar después con `--until 2022-01-01`.
+**Estado al 2026-12-04:** en curso; 2026 cargado hasta noviembre. Se decidió cargar **desde 2022 en adelante**, por semestres, del más reciente al más viejo. Lo de **2023 y anteriores queda pendiente** (se retoma en otra sesión). Los videos de 2020–2021 se dejaron fuera a propósito y se pueden agregar después con `--until 2022-01-01`.
 
 ## Cómo se carga una tanda
 
@@ -28,8 +28,11 @@ python -m scripts.carga ... --only report
 | 2025-1 (ene–jun 2025) | 236 | 430 s | 3.76 | 25 contactos, 24 dudosos; 50 talentos (descripciones más ricas) |
 | 2024-2 (jul–dic 2024) | 297 | 509 s | 4.98 | 0 contactos; 10 talentos |
 | 2024-1 (ene–jun 2024) | 287 | 506 s | 6.17 | 1 contacto; 7 talentos |
+| 2026-2 (jul–nov 2026) | 106 | 161 s | 6.66 | 130 candidatos de invitado; 0 contactos; 20 talentos; 64 videos en pares 📱 |
 
-Más los 330 videos anteriores (ensayo de 150 y los 180 de antes). Total en la BD: **1,680 videos** de los 3,403 del canal.
+El costo de referencia es el acumulado que reporta la carpeta de resultados, no el de cada tanda (2026-2 sumó cerca de 0.49).
+
+Más los 330 videos anteriores (ensayo de 150 y los 180 de antes). Total en la BD: **1,786 videos** de los 3,403 del canal.
 
 ## Lo que falta cargar (dentro del alcance)
 
@@ -39,9 +42,9 @@ Más los 330 videos anteriores (ensayo de 150 y los 180 de antes). Total en la B
 | 2023 | 522 | 54 | ~468 |
 | 2024 | 635 | 635 | completo |
 | 2025 | 492 | 492 | completo |
-| 2026 | 494 | 386 | ~108 (jul–dic 2026, tanda 2026-2) |
+| 2026 | 494 | 492 | ~2 (desde diciembre de 2026) |
 
-**Pendiente por orden:** 2026-2, 2023-2, 2023-1, 2022-2, 2022-1. Por indicación del usuario, **2023 y anteriores quedan para otra sesión**.
+**Pendiente por orden:** 2023-2, 2023-1, 2022-2, 2022-1. Por indicación del usuario, **2023 y anteriores quedan para otra sesión**.
 
 ## Qué se halló
 

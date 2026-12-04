@@ -1,5 +1,7 @@
 # Secretos
 .env
+# Correos autorizados para el acceso por ngrok
+tunnel/policy.yml
 *.key
 *.pem
 

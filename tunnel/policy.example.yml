@@ -1,0 +1,12 @@
+# Plantilla de acceso por ngrok: solo entran los correos de Google autorizados.
+# Copiar como tunnel/policy.yml y poner los correos reales (en minúsculas).
+# policy.yml está en .gitignore: nunca subir correos reales a Git.
+on_http_request:
+  - actions:
+      - type: oauth
+        config:
+          provider: google
+  - expressions:
+      - "!(actions.ngrok.oauth.identity.email in ['CORREO_PROPIO@gmail.com', 'CORREO_INVITADO@gmail.com'])"
+    actions:
+      - type: deny

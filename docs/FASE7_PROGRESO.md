@@ -50,12 +50,12 @@ Más los 330 videos anteriores (ensayo de 150 y los 180 de antes). Total en la B
 
 - **El cuello de botella es la revisión humana,** no la extracción: unos 1,600 videos siguen sin revisar (1,715 candidatos de invitado y 48 de contacto pendientes). Aún falta el cronómetro (`--review-minutes`) para medir el costo real.
 - **Casi no hay contactos ni talento en los textos de YouTube.** Los comunicados de prensa (descripciones largas) son la excepción y funcionan muy bien. La plantilla que se le pidió al Ing. no se ha usado.
-- **Los programas se escriben de varias formas** en los títulos. Al crear un programa en Catálogos se unifican las sugerencias pendientes con las variantes. Los videos analizados antes de crear un programa pueden quedar con otro programa sugerido y hay que corregirlos (se hizo con «Entre las Estrellas», «Música Expansiva» y «Rock and Rul»).
+- **Los programas se escriben de varias formas** en los títulos. La importación junta las variantes de un programa nuevo bajo una sola ortografía. Crear el programa en Catálogos **no** actualiza las sugerencias pendientes que lo proponían como nuevo: hay que volver a importar esos videos (`import_claude_results` con una cohorte reducida, primero `--dry-run` y con respaldo; así se hizo el 2026-12-04 con «La hora Rasta» y «MERCA PURA»). Los videos analizados antes de crear un programa pueden quedar con otro programa sugerido y hay que corregirlos (se hizo con «Entre las Estrellas», «Música Expansiva» y «Rock and Rul»).
 - **El 2022–2024 trae menos copias 📱** que 2025–2026.
 
-## Catálogos al cerrar el día
+## Catálogos al 2026-12-04
 
-37 programas, 25 talentos, 11 conductores. No se crearon a propósito: «Estrellas» (19 videos de 2024-1, a decidir si es «Con Las Estrellas», «Entre las Estrellas» o aparte), el talento genérico «Artista» y los talentos profesionales (Abogado, Médico, Coach, CEO…).
+39 programas, 25 talentos, 11 conductores. No se crearon a propósito: «Estrellas» (19 videos de 2024-1, a decidir si es «Con Las Estrellas», «Entre las Estrellas» o aparte), el talento genérico «Artista» y los talentos profesionales (Abogado, Médico, Coach, CEO…).
 
 ## Seguridad pendiente antes de abrir el túnel a otras personas
 

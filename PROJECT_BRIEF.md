@@ -176,6 +176,11 @@ El sistema debe ofrecer una aplicación web que permita consultar invitados y
 sus apariciones, filtrando al menos por invitado, tipo de talento, rango de
 edad, alcaldía (del invitado y del evento), tipo de video, programa y video.
 
+**Pendiente (anotado el 2026-12-05, sin implementar):** agregar en el buscador
+una opción de búsqueda por conductor, que muestre **los videos donde aparece ese
+conductor**, con su programa y sus invitados. Por resolver al planearlo: hoy los
+conductores se guardan por programa, no por video.
+
 ### FR-011 Modos de ingesta
 El sistema debe soportar ingesta manual bajo demanda e ingesta automática
 programada, reutilizando la misma lógica de ingesta (solo cambia el
@@ -412,6 +417,10 @@ respuesta. No se deben perder al reiniciar el proyecto.
   el alcance hasta aprobarse. Los roles adicionales quedan para el futuro
   (por ahora solo "administrador", FR-016).
 - **Plataforma exacta de despliegue en producción.** Responsable: usuario.
+  Anotado el 2026-12-05: el Ing. dijo que dará un **dominio** para empezar a
+  subir el proyecto y dejar de usar el túnel de ngrok. El usuario supone que se
+  refería a **dominio y servidor**; falta confirmarlo con el Ing. y conocer los
+  datos del servidor.
 - **Frecuencia de la ingesta automática periódica.** Responsable: usuario.
 
 ## 9. Información ya confirmada que no debe volver a preguntarse

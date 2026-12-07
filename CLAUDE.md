@@ -38,7 +38,7 @@ Organización: categoría, tipo de talento, edad, alcaldía, programa y temporad
 - Usuario único de la app: "administrador" con todos los permisos (por ahora)
 - Fuente de datos: YouTube Data API v3
 
-## Roadmap (fase 6 cerrada con la opción A — plan en `docs/PHASE6_PLAN.md`; la opción B (registro de contactos del equipo) fue descartada por el usuario el 2026-12-02; **fase activa: 7, carga por semestres desde 2022, hechas 2024-1 a 2026-2 (hasta noviembre de 2026); 2023 y anteriores pendientes (otra sesión) — progreso en `docs/FASE7_PROGRESO.md`**; fase 4 en `docs/PHASE4_PLAN.md`; fase 3 en `docs/PHASE3_PLAN.md`; fase 2 en `docs/PHASE2_PLAN.md`)
+## Roadmap (fase 6 cerrada con la opción A — plan en `docs/PHASE6_PLAN.md`; la opción B (registro de contactos del equipo) fue descartada por el usuario el 2026-12-02; **fase activa: 7, carga por semestres desde 2022, hechas 2024-1 a 2026-2 (hasta noviembre de 2026); 2023 y anteriores pendientes (otra sesión) — progreso en `docs/FASE7_PROGRESO.md`**; fase 4 en `docs/PHASE4_PLAN.md`; fase 3 en `docs/PHASE3_PLAN.md`; fase 2 en `docs/PHASE2_PLAN.md`; cambio aprobado el 2026-12-07 dentro de la fase 7: búsqueda por conductor, unificación de nombres y programas, en `docs/PLAN_CONDUCTORES_Y_PROGRAMAS.md`)
 1. Diseño y fundación (modelo de datos, arquitectura, entorno) — completada
 2. Autenticación y CRUD base — completada
 3. Pipeline de ingesta (ETL con IA) + Staging Review — completada (2026-10-12); **pendiente: actualizar las instrucciones a v6 en cuanto se revisen ~100 videos y antes de la carga masiva (Fase 7)**

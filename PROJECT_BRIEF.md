@@ -176,7 +176,7 @@ El sistema debe ofrecer una aplicación web que permita consultar invitados y
 sus apariciones, filtrando al menos por invitado, tipo de talento, rango de
 edad, alcaldía (del invitado y del evento), tipo de video, programa y video.
 
-**Pendiente (anotado el 2026-12-05, sin implementar):** agregar en el buscador
+**Aprobado el 2026-12-07 (plan en `docs/PLAN_CONDUCTORES_Y_PROGRAMAS.md`):** agregar en el buscador
 una opción de búsqueda por conductor, que muestre **los videos donde aparece ese
 conductor**, con su programa y sus invitados. Por resolver al planearlo: hoy los
 conductores se guardan por programa, no por video.

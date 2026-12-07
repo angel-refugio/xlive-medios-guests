@@ -75,7 +75,7 @@ def search_videos(
     filters = [
         _not_copy_clause(db),
         *_video_conditions(program_ids, video_type_ids, event_borough_ids, None, published_from, published_to),
-        _slots_clause(scope, text, key, category_ids, has_contacts, contact_type_ids),
+        _slots_clause(_video_text_has(db, text) if text else None, scope, text, key, category_ids, has_contacts, contact_type_ids),
     ]
     if has_contacts is False:
         # "Sin contacto": ningún invitado confirmado del video tiene contactos.
@@ -94,7 +94,7 @@ def search_videos(
     return _build_results(db, videos, scope), total
 
 
-def _slots_clause(scope, text, key, category_ids, has_contacts, contact_type_ids):
+def _slots_clause(in_video, scope, text, key, category_ids, has_contacts, contact_type_ids):
     """El video tiene al menos un invitado (confirmado o propuesto) que cumple los filtros de
     invitado. Con texto, basta que coincida el título del video o el nombre de ese invitado."""
 
@@ -144,7 +144,7 @@ def _slots_clause(scope, text, key, category_ids, has_contacts, contact_type_ids
 
     if not text:
         return slots(by_name=False)
-    return or_(and_(_video_text_has(text), slots(by_name=False)), slots(by_name=True))
+    return or_(and_(in_video, slots(by_name=False)), slots(by_name=True))
 
 
 def _build_results(db: Session, videos: list[Video], scope: str) -> list[dict]:

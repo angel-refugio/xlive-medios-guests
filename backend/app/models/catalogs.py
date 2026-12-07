@@ -47,6 +47,18 @@ class Host(CatalogMixin, Base):
     __tablename__ = "hosts"
 
 
+class HostAlias(Base):
+    """Otro nombre con el que aparece un conductor ("Rayas" → "DJ Rayas")."""
+
+    __tablename__ = "host_aliases"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    host_id: Mapped[int] = mapped_column(ForeignKey("hosts.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(150))
+    # `host_key(name)`: sin mayúsculas, acentos, espacios ni signos. Un nombre, un solo conductor.
+    key: Mapped[str] = mapped_column(String(150), unique=True)
+
+
 program_host_links = Table(
     "program_host_links",
     Base.metadata,

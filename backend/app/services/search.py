@@ -29,18 +29,20 @@ que les falta AL MENOS UNO de esos datos (dentro de un filtro de varias opciones
 candidatos sin registrar no tienen ficha y quedan fuera.
 """
 import logging
+import re
 from datetime import date, datetime, time, timedelta, timezone
 
 from sqlalchemy import Integer, cast, exists, func, null, or_, select, union_all
 from sqlalchemy.orm import Session
 
-from app.models.catalogs import ContactType
+from app.models.catalogs import ContactType, HostAlias
 from app.models.contact import Contact
 from app.models.guest import Guest, guest_category_links
 from app.models.ingestion import StagingGuestCandidate
 from app.models.participation import Participation
 from app.models.video import Video
-from app.services.catalogs import normalize_name
+from app.services.catalogs import host_key, normalize_name
+from app.services.host_names import host_index
 from app.services.recontact import describe, months_ago
 from app.services.staging_review import duplicate_copy_clause
 
@@ -87,15 +89,35 @@ def _video_conditions(
     return conditions
 
 
-def _video_text_has(text: str):
+def _video_text_has(db: Session, text: str):
     """El título o la descripción del video contienen el texto (sin importar mayúsculas). Los
     #hashtags viven en la descripción, así que "#rap" y "rap" los encuentran. Una descripción
-    vacía (NULL) simplemente no coincide."""
+    vacía (NULL) simplemente no coincide.
+
+    Si el texto tiene varias palabras o es el nombre de un conductor, tampoco importan espacios ni
+    puntos ("dj rayas" = "DjRayas"). Si es de un conductor, valen además sus otros nombres: los de
+    una sola palabra únicamente como palabra completa."""
     needle = text.casefold()
-    return or_(
-        func.lower(Video.title).contains(needle, autoescape=True),
-        func.lower(Video.description).contains(needle, autoescape=True),
-    )
+    columns = (func.lower(Video.title), func.lower(Video.description))
+    clauses = [column.contains(needle, autoescape=True) for column in columns]
+
+    index = host_index(db)
+    host = index.get(host_key(text))
+    names = [text]
+    if host is not None:
+        names += [host.name] + list(db.scalars(select(HostAlias.name).where(HostAlias.host_id == host.id)))
+    for name in dict.fromkeys(n.casefold() for n in names):
+        words = re.findall(r"[^\W_]+", name)
+        if len(words) > 1 or (host is not None and host_key(name) == host_key(text) and words):
+            compact = "".join(words)
+            clauses += [
+                func.replace(func.replace(column, " ", ""), ".", "").contains(compact, autoescape=True)
+                for column in columns
+            ]
+        elif host is not None and words:
+            pattern = rf"(^|[^0-9a-záéíóúüñ]){re.escape(words[0])}($|[^0-9a-záéíóúüñ])"
+            clauses += [column.regexp_match(pattern) for column in columns]
+    return or_(*clauses)
 
 
 def _not_copy_clause(db: Session):
@@ -178,8 +200,9 @@ def search_guests(
     with_candidates = scope != "reviewed"
 
     not_copy = _not_copy_clause(db)
+    in_video = _video_text_has(db, text) if text else None
     guest_filters = _guest_filters(
-        not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
+        in_video, not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
         contact_type_ids, video_conds, not_seen_months, today, missing,
     )
     guest_keys = select(
@@ -202,7 +225,7 @@ def search_guests(
         if text:
             cand_filters.append(
                 StagingGuestCandidate.normalized_name.contains(key, autoescape=True)
-                | _video_text_has(text)
+                | _video_text_has(db, text)
             )
         unregistered_keys = (
             select(
@@ -238,7 +261,7 @@ def _last_participation(not_copy):
 
 
 def _guest_filters(
-    not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
+    in_video, not_copy, scope, text, key, category_ids, age_min, age_max, borough_id, has_contacts,
     contact_type_ids, video_conds, not_seen_months=None, today=None, missing=None,
 ) -> list:
     """Condiciones sobre `guests` para el alcance dado."""
@@ -247,12 +270,12 @@ def _guest_filters(
         real_title = exists().where(
             Participation.guest_id == Guest.id,
             Participation.video_id == Video.id,
-            _video_text_has(text),
+            in_video,
             not_copy,
         )
         matches = [Guest.normalized_name.contains(key, autoescape=True), real_title]
         if scope != "reviewed":
-            matches.append(_pending_candidate_of_guest(not_copy, _video_text_has(text)))
+            matches.append(_pending_candidate_of_guest(not_copy, in_video))
         filters.append(or_(*matches))
 
     if category_ids:

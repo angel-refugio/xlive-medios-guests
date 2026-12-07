@@ -19,6 +19,7 @@ from app.models.ingestion import (
 )
 from app.models.participation import Participation
 from app.models.video import Video, VideoHost
+from app.services.host_names import host_index, official_names
 from app.schemas.catalogs import CatalogCreate
 from app.schemas.contacts import ContactCreate
 from app.schemas.guests import GuestCreate
@@ -32,7 +33,7 @@ from app.services import duplicates
 from app.services import guests as guests_service
 from app.services import participations as participations_service
 from app.services import staging as staging_service
-from app.services.catalogs import normalize_name, program_key
+from app.services.catalogs import normalize_name, program_key, host_key
 from app.services.claude_import import suggest_contact_type_id
 from app.services.contacts import ContactDuplicateError
 from app.services.guests import InvalidReferenceError
@@ -232,6 +233,8 @@ def list_review_videos(
         for p in db.execute(select(Program).where(Program.is_active.is_(True))).scalars()
     }
 
+    hosts_index = host_index(db)
+
     def suggested_program_id(suggestion) -> int | None:
         if suggestion is None or not suggestion.program_name:
             return None
@@ -251,18 +254,18 @@ def list_review_videos(
     for v in videos:
         suggestion = suggestions.get(v.id)
         suggested_id = suggested_program_id(suggestion)
-        suggested_hosts = list(suggestion.host_names or []) if suggestion else []
+        suggested_hosts = official_names(hosts_index, suggestion.host_names or []) if suggestion else []
         # Habituales para un clic: los de la serie guardados en la sugerencia más los del catálogo
         # del programa (asignado o sugerido), sin repetir los que el texto ya menciona.
         usual: list[str] = []
-        taken = {normalize_name(n) for n in suggested_hosts}
+        taken = {host_key(n) for n in suggested_hosts}
         candidates = [
             *(suggestion.usual_host_names or [] if suggestion else []),
             *host_names_by_program.get(v.program_id or suggested_id, []),
         ]
-        for name in candidates:
-            if normalize_name(name) not in taken:
-                taken.add(normalize_name(name))
+        for name in official_names(hosts_index, candidates):
+            if host_key(name) not in taken:
+                taken.add(host_key(name))
                 usual.append(name)
         items.append({
             "id": v.id, "youtube_video_id": v.youtube_video_id, "title": v.title,
@@ -332,9 +335,9 @@ def _validated_program_and_hosts(
             msg = "Para guardar conductores elige primero el programa del video"
             logger.warning("[app.services.staging_review._validated_program_and_hosts] %s", msg)
             raise ReviewInputError(msg)
-        hosts_by_key = {normalize_name(h.name): h for h in db.execute(select(Host)).scalars()}
+        index = host_index(db)
         for name in data.host_names:
-            host = hosts_by_key.get(normalize_name(name))
+            host = index.get(host_key(name))
             if host is not None and not host.is_active:
                 msg = f"El conductor {name!r} está desactivado en el catálogo"
                 logger.warning("[app.services.staging_review._validated_program_and_hosts] %s", msg)
@@ -353,6 +356,18 @@ def _apply_program_and_hosts(
     if not host_plan:
         return []
     target = program or db.get(Program, video.program_id)
+    # Como venía en la propuesta (antes de mostrar el nombre oficial): permite deshacer uniones.
+    index = host_index(db)
+    suggestion = db.execute(
+        select(StagingVideoSuggestion).where(
+            StagingVideoSuggestion.video_id == video.id, StagingVideoSuggestion.status == "pending"
+        )
+    ).scalar_one_or_none()
+    proposed = {}
+    for original in (suggestion.host_names or []) if suggestion else []:
+        found = index.get(host_key(original))
+        if found is not None:
+            proposed.setdefault(found.id, original)
     host_ids: list[int] = []
     for name, host in host_plan:
         if host is None:
@@ -360,8 +375,10 @@ def _apply_program_and_hosts(
         if host not in target.hosts:
             target.hosts.append(host)
         if all(link.host_id != host.id for link in video.host_links):
-            video.host_links.append(VideoHost(host_id=host.id, extracted_name=name))
-        host_ids.append(host.id)
+            original = proposed.get(host.id, name) if name == host.name else name
+            video.host_links.append(VideoHost(host_id=host.id, extracted_name=original))
+        if host.id not in host_ids:
+            host_ids.append(host.id)
     return host_ids
 
 

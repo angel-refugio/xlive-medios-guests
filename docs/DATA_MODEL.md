@@ -133,6 +133,10 @@ la restricción `UNIQUE` de la BD solo cubre el nombre exacto.
 Conductores que aparecen en cada video (`video_id`, `host_id`, `extracted_name` = nombre como venía al
 revisarlo). Solo datos confirmados por una persona: se llena al revisar o al editar el video. Migración `0015`.
 
+### host_aliases
+Otros nombres de un conductor (`host_id`, `name`, `key` única sin mayúsculas, acentos, espacios ni signos).
+Las propuestas de la ingesta no se reescriben. Migración `0016`.
+
 ### program_host_links
 Relación N↔N Program–Host, con clave primaria compuesta (`program_id`, `host_id`). Un programa puede tener
 varios conductores y un conductor varios programas. Son los conductores habituales; los de cada video están en `video_hosts`. Se edita

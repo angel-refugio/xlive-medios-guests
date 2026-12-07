@@ -42,6 +42,25 @@ function fakeApi(initial = {}) {
       host_ids.forEach((host_id) => data.links.push({ program_id: Number(id), host_id }));
       return fakeResponse(200, data.links.filter((l) => l.program_id === Number(id)));
     }
+    if (key === "host-aliases") {
+      data.aliases ??= [];
+      const method = options.method || "GET";
+      if (method === "GET") return fakeResponse(200, data.aliases);
+      if (method === "DELETE") {
+        data.aliases = data.aliases.filter((a) => a.id !== Number(id));
+        return fakeResponse(200, { separated: null });
+      }
+      const body = JSON.parse(options.body);
+      if (id === "merge") {
+        const source = data.hosts.find((h) => h.id === body.source_id);
+        data.hosts = data.hosts.filter((h) => h !== source);
+        data.aliases.push({ id: nextId++, host_id: body.target_id, name: source.name });
+        return fakeResponse(200, data.hosts.find((h) => h.id === body.target_id));
+      }
+      const alias = { id: nextId++, ...body };
+      data.aliases.push(alias);
+      return fakeResponse(201, alias);
+    }
     const list = data[key];
     if (!list) return fakeResponse(404, { detail: "no encontrado" });
     const method = options.method || "GET";
@@ -300,5 +319,25 @@ describe("Catálogos", () => {
     );
     renderCatalogs();
     expect(await screen.findByRole("alert")).toHaveTextContent("Base de datos no disponible");
+  });
+});
+
+describe("Otros nombres de conductores", () => {
+  it("agrega un nombre, lo quita y une dos conductores con confirmación", async () => {
+    const { data } = fakeApi();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderCatalogs("/catalogs/hosts");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Otros nombres de Yaner" }));
+    await userEvent.type(screen.getByLabelText("Agregar otro nombre"), "Yan");
+    await userEvent.click(screen.getByRole("button", { name: "Agregar nombre" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Quitar el nombre Yan" }));
+    await waitFor(() => expect(data.aliases).toHaveLength(0));
+
+    await userEvent.selectOptions(screen.getByLabelText("Unir con"), "31");
+    await userEvent.click(screen.getByRole("button", { name: "Unir" }));
+    expect(confirm).toHaveBeenCalled();
+    expect(await screen.findByText(/También: Yaner/)).toBeInTheDocument();
+    confirm.mockRestore();
   });
 });

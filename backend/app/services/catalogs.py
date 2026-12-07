@@ -6,6 +6,7 @@ import unicodedata
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.models.catalogs import Host, HostAlias
 from app.schemas.catalogs import CatalogCreate, CatalogUpdate
 
 logger = logging.getLogger(__name__)
@@ -47,18 +48,30 @@ def program_key(name: str) -> str:
     return _REPEATED_LETTER_RE.sub(r"\1", re.sub(r"[\W_]+", "", text))
 
 
+def host_key(name: str) -> str:
+    """Clave de un nombre de conductor: "DJ Rayas", "DjRayas" y "d.j. rayas" son el mismo."""
+    return re.sub(r"[\W_]+", "", normalize_name(name)) or normalize_name(name)
+
+
 def _ensure_unique(db: Session, model, name: str, exclude_id: int | None = None) -> None:
     """Lanza CatalogDuplicateError si otro registro tiene el mismo nombre normalizado.
 
     Los catálogos son listas cortas, así que se compara en Python (funciona igual
     en PostgreSQL y SQLite, sin depender de extensiones como unaccent).
     """
-    key = normalize_name(name)
+    make_key = host_key if model is Host else normalize_name
+    key = make_key(name)
+    if model is Host:
+        alias = db.scalar(select(HostAlias).where(HostAlias.key == key, HostAlias.host_id != (exclude_id or 0)))
+        if alias is not None:
+            msg = f"{name!r} ya es otro nombre del conductor {db.get(Host, alias.host_id).name!r}"
+            logger.warning("[app.services.catalogs._ensure_unique] %s", msg)
+            raise CatalogDuplicateError(msg)
     stmt = select(model.id, model.name)
     if exclude_id is not None:
         stmt = stmt.where(model.id != exclude_id)
     for _id, existing in db.execute(stmt):
-        if normalize_name(existing) == key:
+        if make_key(existing) == key:
             msg = (
                 f"Ya existe un registro parecido a {name!r} en {model.__tablename__}: "
                 f"{existing!r} (se ignoran mayúsculas, acentos y espacios extra)"

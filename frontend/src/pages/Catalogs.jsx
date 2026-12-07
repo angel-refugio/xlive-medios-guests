@@ -126,6 +126,80 @@ function CatalogManager({ catalog }) {
     }
   }
 
+  // Otros nombres y unión (solo en el catálogo de conductores).
+  const isHosts = catalog.key === "hosts";
+  const [aliases, setAliases] = useState([]);
+  const [namesEditingId, setNamesEditingId] = useState(null);
+  const [newAlias, setNewAlias] = useState("");
+  const [mergeIntoId, setMergeIntoId] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadAliases = useCallback(async () => {
+    if (!isHosts) return;
+    try {
+      setAliases(await api.get("/host-aliases"));
+    } catch (err) {
+      console.error("[pages.Catalogs.loadAliases] No se pudieron cargar los otros nombres:", err);
+      setRowError(err.message);
+    }
+  }, [isHosts]);
+
+  useEffect(() => {
+    loadAliases();
+  }, [loadAliases]);
+
+  const aliasesOf = (hostId) => aliases.filter((a) => a.host_id === hostId);
+
+  function startEditNames(item) {
+    setRowError("");
+    setNotice("");
+    setEditingId(null);
+    setNewAlias("");
+    setMergeIntoId("");
+    setNamesEditingId(item.id);
+  }
+
+  async function runNames(action) {
+    setRowError("");
+    setNotice("");
+    setBusy(true);
+    try {
+      await action();
+      await load();
+      await loadAliases();
+    } catch (err) {
+      setRowError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function addAlias(item) {
+    runNames(async () => {
+      await api.post("/host-aliases", { host_id: item.id, name: newAlias });
+      setNewAlias("");
+    });
+  }
+
+  function removeAlias(alias) {
+    runNames(async () => {
+      const result = await api.del(`/host-aliases/${alias.id}`);
+      if (result?.separated) setNotice(`«${result.separated.name}» volvió a ser un conductor aparte, con sus videos.`);
+    });
+  }
+
+  function mergeInto(item) {
+    const target = items.find((i) => i.id === Number(mergeIntoId));
+    const ok = window.confirm(
+      `¿Unir «${item.name}» con «${target.name}»? «${item.name}» quedará como otro nombre de «${target.name}», con sus videos y programas.`
+    );
+    if (!ok) return;
+    runNames(async () => {
+      await api.post("/host-aliases/merge", { source_id: item.id, target_id: target.id });
+      setNamesEditingId(null);
+    });
+  }
+
   async function onAdd(event) {
     event.preventDefault();
     setFormError("");
@@ -202,6 +276,7 @@ function CatalogManager({ catalog }) {
           {rowError}
         </p>
       )}
+      {notice && <p role="status">{notice}</p>}
       {loading && <p className="muted">Cargando…</p>}
       {loadError && (
         <p role="alert" className="error">
@@ -271,6 +346,56 @@ function CatalogManager({ catalog }) {
                   Cancelar
                 </button>
               </form>
+            ) : isHosts && namesEditingId === item.id ? (
+              <div>
+                <strong>Otros nombres de {item.name}</strong>
+                <ul className="chips" aria-label={`Otros nombres de ${item.name}`}>
+                  {aliasesOf(item.id).map((a) => (
+                    <li key={a.id}>
+                      {a.name}
+                      <button type="button" aria-label={`Quitar el nombre ${a.name}`} onClick={() => removeAlias(a)} disabled={busy}>
+                        ×
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <form
+                  className="inline-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addAlias(item);
+                  }}
+                >
+                  <label>
+                    Agregar otro nombre
+                    <input value={newAlias} onChange={(e) => setNewAlias(e.target.value)} maxLength={150} />
+                  </label>
+                  <button type="submit" disabled={busy || !newAlias.trim()}>
+                    Agregar nombre
+                  </button>
+                </form>
+                <div className="inline-form">
+                  <label>
+                    Unir con
+                    <select value={mergeIntoId} onChange={(e) => setMergeIntoId(e.target.value)}>
+                      <option value="">— Elige el nombre oficial —</option>
+                      {items
+                        .filter((i) => i.id !== item.id && i.is_active)
+                        .map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => mergeInto(item)} disabled={busy || !mergeIntoId}>
+                    Unir
+                  </button>
+                  <button type="button" onClick={() => setNamesEditingId(null)}>
+                    Cerrar
+                  </button>
+                </div>
+              </div>
             ) : (
               <>
                 <span className="item-name">
@@ -279,8 +404,21 @@ function CatalogManager({ catalog }) {
                   {isPrograms && (
                     <small className="muted"> · Conductores: {hostNamesOf(item.id) || "—"}</small>
                   )}
+                  {isHosts && aliasesOf(item.id).length > 0 && (
+                    <small className="muted"> · También: {aliasesOf(item.id).map((a) => a.name).join(", ")}</small>
+                  )}
                 </span>
                 <span className="item-actions">
+                  {isHosts && (
+                    <button
+                      type="button"
+                      aria-label={`Otros nombres de ${item.name}`}
+                      onClick={() => startEditNames(item)}
+                      disabled={busy}
+                    >
+                      Otros nombres
+                    </button>
+                  )}
                   {isPrograms && (
                     <button
                       type="button"

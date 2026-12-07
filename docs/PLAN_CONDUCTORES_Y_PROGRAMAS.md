@@ -1,6 +1,6 @@
 # Plan: búsqueda por conductor, unificación de nombres y programas
 
-**Estado:** aprobado por el usuario el 2026-12-07; etapa 1 en curso.
+**Estado:** aprobado por el usuario el 2026-12-07; etapas 1 y 2 terminadas; sigue la 3.
 Se hace dentro de la Fase 7 como cambio pedido en la revisión con el Ing.
 
 ## Qué se pidió

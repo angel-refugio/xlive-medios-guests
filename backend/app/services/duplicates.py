@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.models.contact import Contact
 from app.models.ingestion import StagingContactCandidate, StagingGuestCandidate, StagingVideoSuggestion
 from app.models.participation import Participation
-from app.models.video import Video
+from app.models.video import Video, VideoHost
 from app.services.catalogs import normalize_name
 
 logger = logging.getLogger(__name__)
@@ -117,6 +117,8 @@ def has_review_work(db: Session, video: Video) -> bool:
         return True
     if db.scalar(select(exists().where(Participation.video_id == video.id))):
         return True
+    if db.scalar(select(exists().where(VideoHost.video_id == video.id))):
+        return True
     return any(
         db.scalar(select(exists().where(model.video_id == video.id, model.status != "pending")))
         for model in (StagingGuestCandidate, StagingContactCandidate, StagingVideoSuggestion)
@@ -137,6 +139,15 @@ def _move_participations(db: Session, copy: Video, keeper: Video) -> int:
             db.delete(participation)
     db.flush()
     return moved
+
+
+def _move_hosts(db: Session, copy: Video, keeper: Video) -> None:
+    kept = {link.host_id for link in keeper.host_links}
+    for link in list(copy.host_links):
+        if link.host_id not in kept:
+            keeper.host_links.append(VideoHost(host_id=link.host_id, extracted_name=link.extracted_name))
+        copy.host_links.remove(link)
+    db.flush()
 
 
 def _move_staging_rows(db: Session, copy: Video, keeper: Video) -> int:
@@ -162,6 +173,7 @@ def inherit_review(db: Session, copy: Video, keeper: Video) -> ReconcileResult:
         update(Contact).where(Contact.video_id == copy.id).values(video_id=keeper.id)
     ).rowcount or 0
     result.staging_rows = _move_staging_rows(db, copy, keeper)
+    _move_hosts(db, copy, keeper)
 
     for field in ("program_id", "video_type_id", "event_borough_id"):
         if getattr(keeper, field) is None and getattr(copy, field) is not None:

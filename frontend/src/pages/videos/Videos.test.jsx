@@ -321,7 +321,7 @@ describe("Detalle de video", () => {
     expect(screen.getByRole("link", { name: "Ver video original" })).toHaveAttribute("href", "/videos/1");
     expect(screen.getByText("YouTube")).toBeInTheDocument();
     expect(screen.getByText("Coyoacán")).toBeInTheDocument();
-    expect(screen.getAllByText("—")).toHaveLength(4); // fecha, tipo, programa, descripción
+    expect(screen.getAllByText("—")).toHaveLength(5); // fecha, tipo, programa, conductores, descripción
   });
 
   it("video inexistente muestra el error", async () => {
@@ -358,5 +358,20 @@ describe("Detalle de video", () => {
     expect(db.videos.map((v) => v.id)).toEqual([3]);
     expect(db.participations).toHaveLength(0);
     expect(db.guests).toHaveLength(1); // el invitado no se borra
+  });
+});
+
+describe("Conductores del video", () => {
+  it("se marcan al editar, se envían y se ven en el detalle", async () => {
+    const backend = createFakeBackend({ videos: [v1], pageSize: 50 });
+    renderApp("/videos/1/edit");
+    const group = await screen.findByRole("group", { name: "Conductores del video" });
+    const [first] = await within(group).findAllByRole("checkbox");
+    const name = first.closest("label").textContent;
+    await userEvent.click(first);
+    await userEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(screen.getByText("Conductores")).toBeInTheDocument());
+    expect(screen.getByText("Conductores").nextSibling).toHaveTextContent(name);
+    expect(backend).toBeDefined();
   });
 });

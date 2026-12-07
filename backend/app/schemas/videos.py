@@ -30,6 +30,7 @@ class VideoBase(BaseModel):
     program_id: int | None = None
     event_borough_id: int | None = None
     part_of_video_id: int | None = None
+    host_ids: list[int] | None = None
 
     _clean_description = field_validator("description")(_clean_optional_text)
 
@@ -68,6 +69,7 @@ class VideoOut(BaseModel):
     program: CatalogOut | None
     event_borough: CatalogOut | None
     part_of_video_id: int | None
+    hosts: list[CatalogOut] = []
 
 
 class VideoSummary(BaseModel):

@@ -5,7 +5,27 @@ from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.models.catalogs import Borough, Program, VideoType
+from app.models.catalogs import Borough, Host, Program, VideoType
+
+
+class VideoHost(Base):
+    """Conductor que aparece en un video, confirmado por una persona (revisión o edición).
+
+    Es distinto de `program_host_links` (conductores habituales del programa).
+    """
+
+    __tablename__ = "video_hosts"
+
+    video_id: Mapped[int] = mapped_column(
+        ForeignKey("videos.id", ondelete="CASCADE"), primary_key=True
+    )
+    host_id: Mapped[int] = mapped_column(
+        ForeignKey("hosts.id", ondelete="RESTRICT"), primary_key=True, index=True
+    )
+    # Nombre como venía al revisarlo; permite deshacer una unión de nombres. Null = desde la edición.
+    extracted_name: Mapped[str | None] = mapped_column(String(150))
+
+    host: Mapped[Host] = relationship()
 
 
 class Video(Base):
@@ -67,3 +87,10 @@ class Video(Base):
     participations: Mapped[list["Participation"]] = relationship(  # noqa: F821
         back_populates="video", cascade="all, delete-orphan", passive_deletes=True
     )
+    host_links: Mapped[list[VideoHost]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def hosts(self) -> list[Host]:
+        return sorted((link.host for link in self.host_links), key=lambda h: h.name.casefold())

@@ -109,6 +109,7 @@ export function createFakeBackend({
       program: catalogItem("programs", payload.program_id),
       event_borough: catalogItem("boroughs", payload.event_borough_id),
       part_of_video_id: payload.part_of_video_id ?? null,
+      hosts: "host_ids" in payload ? payload.host_ids.map((h) => catalogItem("hosts", h)) : current?.hosts ?? [],
     };
   }
 

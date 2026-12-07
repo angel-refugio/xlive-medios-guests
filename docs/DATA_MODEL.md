@@ -22,6 +22,8 @@ erDiagram
     programs |o--o{ videos : "agrupa"
     programs ||--o{ program_host_links : "tiene"
     hosts ||--o{ program_host_links : "conduce"
+    videos ||--o{ video_hosts : "conducido por"
+    hosts ||--o{ video_hosts : "aparece en"
     videos |o--o{ videos : "parte de"
 
     guests {
@@ -127,9 +129,13 @@ la restricción `UNIQUE` de la BD solo cubre el nombre exacto.
 - `guest_categories` = tipo de talento del invitado.
 - `hosts` = conductores (quienes presentan un programa; no son invitados). Migración `0005`.
 
+### video_hosts
+Conductores que aparecen en cada video (`video_id`, `host_id`, `extracted_name` = nombre como venía al
+revisarlo). Solo datos confirmados por una persona: se llena al revisar o al editar el video. Migración `0015`.
+
 ### program_host_links
 Relación N↔N Program–Host, con clave primaria compuesta (`program_id`, `host_id`). Un programa puede tener
-varios conductores y un conductor varios programas. La asignación es por programa (no por video). Se edita
+varios conductores y un conductor varios programas. Son los conductores habituales; los de cada video están en `video_hosts`. Se edita
 desde Catálogos → Programas con `PUT /program-hosts/{program_id}` (reemplaza el conjunto completo).
 
 ### guests

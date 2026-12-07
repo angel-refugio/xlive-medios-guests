@@ -20,7 +20,7 @@ from app.models.ingestion import (
 )
 from app.models.participation import Participation
 from app.models.user import User
-from app.models.video import Video
+from app.models.video import Video, VideoHost
 
 __all__ = [
     "User",
@@ -39,6 +39,7 @@ __all__ = [
     "StagingGuestCandidate",
     "StagingVideoSuggestion",
     "Video",
+    "VideoHost",
     "VideoType",
     "guest_category_links",
     "program_host_links",

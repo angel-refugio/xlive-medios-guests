@@ -29,7 +29,7 @@ from app.db.session import make_engine, make_session_factory
 from app.models.contact import Contact
 from app.models.ingestion import StagingContactCandidate, StagingGuestCandidate, StagingVideoSuggestion
 from app.models.participation import Participation
-from app.models.video import Video
+from app.models.video import Video, VideoHost
 from scripts.sync_videos import LOTES_DIR, SyncError, cohort_path, load_cohort
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,7 @@ def has_reviewed_work(db: Session, video: Video) -> bool:
         + _count(db, StagingContactCandidate, [vid], StagingContactCandidate.status != "pending")
         + _count(db, StagingVideoSuggestion, [vid], StagingVideoSuggestion.status != "pending")
         + _count(db, Participation, [vid])
+        + _count(db, VideoHost, [vid])
         + (db.scalar(select(func.count()).select_from(Contact).where(Contact.video_id == vid)) or 0)
     )
     return bool(

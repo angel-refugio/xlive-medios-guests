@@ -184,8 +184,8 @@ class StagingContactCandidate(Base):
 class StagingVideoSuggestion(Base):
     """Programa y conductores que propone la ingesta para un video; candidatos hasta la revisión.
 
-    Al revisar se asigna el programa al video (`videos.program_id`) y los conductores al programa
-    (`program_host_links`): los conductores son del programa, no del video.
+    Al revisar se asigna el programa al video (`videos.program_id`) y los conductores al video
+    (`video_hosts`) y al programa (`program_host_links`, sus conductores habituales).
     """
 
     __tablename__ = "staging_video_suggestions"

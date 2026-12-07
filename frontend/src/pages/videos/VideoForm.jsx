@@ -15,6 +15,7 @@ const EMPTY = {
   event_borough_id: "",
   part_of_video_id: "",
   guest_status: "pending",
+  host_ids: [],
 };
 
 const orNull = (text) => (text.trim() === "" ? null : text.trim());
@@ -34,6 +35,7 @@ export default function VideoForm() {
   const videoTypes = useCatalog("video-types");
   const programs = useCatalog("programs");
   const boroughs = useCatalog("boroughs");
+  const hosts = useCatalog("hosts");
 
   const [form, setForm] = useState(EMPTY);
   const [original, setOriginal] = useState(null); // video cargado al editar
@@ -60,6 +62,7 @@ export default function VideoForm() {
           event_borough_id: video.event_borough ? String(video.event_borough.id) : "",
           part_of_video_id: video.part_of_video_id ? String(video.part_of_video_id) : "",
           guest_status: video.guest_status,
+          host_ids: (video.hosts ?? []).map((h) => h.id),
         });
         setLoading(false);
       })
@@ -79,6 +82,14 @@ export default function VideoForm() {
   const videoOptions = useRemoteOptions("/videos", videoOption, form.part_of_video_id);
 
   const setField = (name) => (e) => setForm((prev) => ({ ...prev, [name]: e.target.value }));
+
+  const toggleHost = (hostId) =>
+    setForm((prev) => ({
+      ...prev,
+      host_ids: prev.host_ids.includes(hostId)
+        ? prev.host_ids.filter((h) => h !== hostId)
+        : [...prev.host_ids, hostId],
+    }));
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -102,6 +113,10 @@ export default function VideoForm() {
       part_of_video_id: numOrNull(form.part_of_video_id),
       guest_status: form.guest_status,
     };
+    // Los conductores solo se envían si cambiaron.
+    const sameIds = (a, b) => [...a].sort().join() === [...b].sort().join();
+    const savedHostIds = (original?.hosts ?? []).map((h) => h.id);
+    if (!sameIds(form.host_ids, savedHostIds)) payload.host_ids = form.host_ids;
     if (isEdit) {
       // La fecha solo tiene día: si no se tocó, no se envía para no borrar la hora que ya tenía.
       if (form.published_date === dateOnly(original.published_at)) delete payload.published_at;
@@ -183,6 +198,17 @@ export default function VideoForm() {
             ))}
           </select>
         </label>
+        <fieldset>
+          <legend>Conductores del video</legend>
+          {[...hosts.items, ...(original?.hosts ?? []).filter((h) => !hosts.items.some((i) => i.id === h.id))].map(
+            (h) => (
+              <label key={h.id}>
+                <input type="checkbox" checked={form.host_ids.includes(h.id)} onChange={() => toggleHost(h.id)} />
+                {h.name}
+              </label>
+            )
+          )}
+        </fieldset>
         <label>
           Alcaldía del evento
           <select value={form.event_borough_id} onChange={setField("event_borough_id")}>

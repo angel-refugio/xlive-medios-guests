@@ -4,8 +4,8 @@ import logging
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.catalogs import Borough, Program, VideoType
-from app.models.video import Video
+from app.models.catalogs import Borough, Host, Program, VideoType
+from app.models.video import Video, VideoHost
 from app.schemas.videos import VideoCreate, VideoUpdate
 from app.services.guests import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, InvalidReferenceError
 
@@ -56,6 +56,18 @@ def _ensure_unique_youtube_id(db: Session, youtube_id: str, exclude_id: int | No
         raise VideoDuplicateError(msg)
 
 
+def _set_hosts(db: Session, video: Video, host_ids: list[int]) -> None:
+    """Deja en el video exactamente esos conductores, conservando el nombre original de los que ya
+    estaban. No cambia los conductores del programa."""
+    current = {link.host_id: link for link in video.host_links}
+    links = []
+    for host_id in dict.fromkeys(host_ids):
+        if host_id not in current:
+            _check_catalog(db, Host, host_id, None, "El conductor")
+        links.append(current.get(host_id) or VideoHost(host_id=host_id))
+    video.host_links = links
+
+
 def list_videos(
     db: Session, page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, source: str | None = None,
     guest_status: str | None = None, q: str | None = None,
@@ -83,6 +95,7 @@ def list_videos(
             selectinload(Video.video_type),
             selectinload(Video.program),
             selectinload(Video.event_borough),
+            selectinload(Video.host_links).selectinload(VideoHost.host),
         )
         # Más recientes primero; los que no tienen fecha, al final.
         .order_by(Video.published_at.is_(None), Video.published_at.desc(), Video.id.desc())
@@ -110,8 +123,9 @@ def create_video(db: Session, data: VideoCreate) -> Video:
     if data.part_of_video_id is not None:
         _check_part_of(db, data.part_of_video_id, None)
 
-    video = Video(**data.model_dump(), source="manual")
+    video = Video(**data.model_dump(exclude={"host_ids"}), source="manual")
     try:
+        _set_hosts(db, video, data.host_ids or [])
         db.add(video)
         db.commit()
     except Exception:
@@ -136,8 +150,10 @@ def update_video(db: Session, video_id: int, data: VideoUpdate) -> Video:
         if "part_of_video_id" in sent and data.part_of_video_id is not None:
             _check_part_of(db, data.part_of_video_id, video.id)
 
-        for field in sent:
+        for field in sent - {"host_ids"}:
             setattr(video, field, getattr(data, field))
+        if "host_ids" in sent:
+            _set_hosts(db, video, data.host_ids or [])
         db.commit()
     except Exception:
         db.rollback()

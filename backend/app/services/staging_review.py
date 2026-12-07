@@ -18,7 +18,7 @@ from app.models.ingestion import (
     StagingContactCandidate, StagingGuestCandidate, StagingVideoSuggestion,
 )
 from app.models.participation import Participation
-from app.models.video import Video
+from app.models.video import Video, VideoHost
 from app.schemas.catalogs import CatalogCreate
 from app.schemas.contacts import ContactCreate
 from app.schemas.guests import GuestCreate
@@ -346,8 +346,8 @@ def _validated_program_and_hosts(
 def _apply_program_and_hosts(
     db: Session, video: Video, program: Program | None, host_plan: list[tuple[str, Host | None]],
 ) -> list[int]:
-    """Asigna el programa al video y agrega los conductores al programa (sin quitar los que ya
-    tenía). Un conductor que no está en el catálogo se crea: lo aprobó un humano."""
+    """Asigna el programa al video y agrega los conductores al video y al programa (sin quitar los
+    que ya tenían). Un conductor que no está en el catálogo se crea: lo aprobó un humano."""
     if program is not None:
         video.program_id = program.id
     if not host_plan:
@@ -359,6 +359,8 @@ def _apply_program_and_hosts(
             host = catalogs_service.create_item(db, Host, CatalogCreate(name=name))
         if host not in target.hosts:
             target.hosts.append(host)
+        if all(link.host_id != host.id for link in video.host_links):
+            video.host_links.append(VideoHost(host_id=host.id, extracted_name=name))
         host_ids.append(host.id)
     return host_ids
 

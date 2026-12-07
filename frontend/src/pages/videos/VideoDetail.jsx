@@ -65,6 +65,7 @@ export default function VideoDetail() {
     ["Fecha de publicación", dateOnly(video.published_at)],
     ["Tipo de video", video.video_type?.name],
     ["Programa", video.program?.name],
+    ["Conductores", (video.hosts ?? []).map((h) => h.name).join(", ")],
     ["Alcaldía del evento", video.event_borough?.name],
     ["Estado de invitados", GUEST_STATUS_LABELS[video.guest_status] || video.guest_status],
     ["Descripción", video.description],

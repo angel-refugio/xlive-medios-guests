@@ -166,7 +166,7 @@ export default function Search() {
       )}
 
       {filters.view === "hosts" ? (
-        <HostSearch filters={filters} onChange={change} programs={catalogs.programs.items} />
+        <HostSearch filters={filters} onChange={change} />
       ) : (
       <div className="search-layout">
         <SearchFilters

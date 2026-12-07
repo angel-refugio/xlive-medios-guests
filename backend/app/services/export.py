@@ -5,7 +5,8 @@ exporta TODO el resultado filtrado, no solo una página. A diferencia del buscad
 los valores de los contactos: por eso el endpoint pide la contraseña del admin en cada exportación
 (ver `app.api.export`). Los valores de contactos nunca se escriben en logs.
 
-Un dato sin revisar (propuesta de la IA) va marcado como "Sin revisar" en el archivo.
+Un dato sin revisar (propuesta de la IA) va marcado en el archivo. Cuando falta el dato confirmado de
+programa, conductor, talento o contacto, se incluye el propuesto con la marca "(propuesto)".
 """
 import csv
 import io
@@ -18,6 +19,10 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models.catalogs import ContactType, GuestCategory, Host, Program
 from app.models.contact import Contact
+from app.models.ingestion import StagingContactCandidate, StagingGuestCandidate, StagingVideoSuggestion
+from app.models.video import VideoHost
+from app.services.catalogs import normalize_name
+from app.services.host_names import host_index, official_names
 from app.services.recontact import LEVEL_LABELS, months_text
 from app.services.search import MAX_PAGE_SIZE, search_guests
 from app.services.search_hosts import search_by_host
@@ -34,7 +39,8 @@ VIEWS = ("guests", "videos", "hosts")
 MISSING_LABELS = {"category": "talento", "age": "edad", "borough": "alcaldía", "contact": "contacto"}
 SCOPE_LABELS = {"reviewed": "Revisados", "unreviewed": "Sin revisar", "both": "Revisados y sin revisar"}
 UNREVIEWED_NOTE = (
-    "«Sin revisar» = propuesta de la IA que todavía no confirma una persona; no es un dato confirmado."
+    "«Sin revisar» y «(propuesto)» = propuesta de la IA que todavía no confirma una persona; no es un dato "
+    "confirmado."
 )
 RECONTACT_NOTE = (
     "«Última participación» es la del video revisado más reciente del invitado; en blanco si no tiene ninguna."
@@ -153,6 +159,67 @@ def _summary(db: Session, filters: dict, total: int) -> list[str]:
     return lines
 
 
+# --- datos propuestos (sin revisar) ----------------------------------------------------------
+
+PROPOSED = " (propuesto)"
+
+
+def _chunks(values: list, size: int = 500):
+    for start in range(0, len(values), size):
+        yield values[start:start + size]
+
+
+def _video_extras(db: Session, video_ids: list[int]) -> tuple[dict[int, str], dict[int, list[str]]]:
+    """(programa propuesto, conductores) por video. Los conductores son los confirmados; si el video
+    no tiene, los propuestos. Solo cuentan las sugerencias pendientes."""
+    programs: dict[int, str] = {}
+    hosts: dict[int, list[str]] = {}
+    index = host_index(db)
+    ids = list(dict.fromkeys(video_ids))
+    for chunk in _chunks(ids):
+        for link in db.scalars(select(VideoHost).where(VideoHost.video_id.in_(chunk))):
+            hosts.setdefault(link.video_id, []).append(link.host.name)
+        for s in db.scalars(select(StagingVideoSuggestion).where(
+            StagingVideoSuggestion.video_id.in_(chunk), StagingVideoSuggestion.status == "pending"
+        )):
+            name = s.program_name or s.new_program_name
+            if name:
+                programs[s.video_id] = name + PROPOSED
+            if s.video_id not in hosts and s.host_names:
+                hosts[s.video_id] = [n + PROPOSED for n in official_names(index, s.host_names)]
+    return programs, hosts
+
+
+def _guest_proposals(db: Session, names: list[str]) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """(talentos, contactos) pendientes por nombre normalizado de invitado. Nunca se registran en logs."""
+    talents: dict[str, dict[str, str]] = {}
+    contacts: dict[str, dict[str, str]] = {}
+    for chunk in _chunks(list({normalize_name(n) for n in names})):
+        for key, talent in db.execute(
+            select(StagingGuestCandidate.normalized_name, StagingGuestCandidate.category_match)
+            .where(
+                StagingGuestCandidate.normalized_name.in_(chunk), StagingGuestCandidate.status == "pending",
+                StagingGuestCandidate.category_match.is_not(None),
+            ).order_by(StagingGuestCandidate.id)
+        ):
+            talents.setdefault(key, {}).setdefault(normalize_name(talent), talent)
+    wanted = {normalize_name(n) for n in names}
+    for contact, candidate_key in db.execute(
+        select(StagingContactCandidate, StagingGuestCandidate.normalized_name)
+        .outerjoin(StagingGuestCandidate, StagingGuestCandidate.id == StagingContactCandidate.guest_candidate_id)
+        .where(StagingContactCandidate.status == "pending")
+        .order_by(StagingContactCandidate.id)
+    ):
+        key = candidate_key or normalize_name(contact.guest_name or "")
+        if key in wanted:
+            mark = " (propuesto, dudoso)" if contact.doubtful else PROPOSED
+            contacts.setdefault(key, {}).setdefault(contact.value, f"{contact.type_hint}: {contact.value}{mark}")
+    return (
+        {k: list(v.values()) for k, v in talents.items()},
+        {k: list(v.values()) for k, v in contacts.items()},
+    )
+
+
 def build_table(db: Session, view: str, filters: dict) -> ExportTable:
     """Tabla con todo el resultado filtrado de la vista "guests" (por invitado) o "videos"."""
     if view not in VIEWS:
@@ -178,11 +245,19 @@ def _last_participation_text(guest: dict) -> str:
 def _guests_table(db: Session, filters: dict) -> ExportTable:
     guests = _fetch_all(search_guests, db, filters)
     contacts = _contact_values(db, [g["id"] for g in guests if g["id"] is not None])
+    talents, proposed_contacts = _guest_proposals(db, [g["full_name"] for g in guests])
+    programs, _hosts = _video_extras(db, [p["video_id"] for g in guests for p in g["participations"]])
     rows: list[list[Cell]] = []
     for g in guests:
+        key = normalize_name(g["full_name"])
+        talent = ", ".join(c["name"] for c in g["categories"])
+        if not talent:
+            talent = ", ".join(t + PROPOSED for t in talents.get(key, []))
         participations = []
         for p in g["participations"]:
-            detail = ", ".join(x for x in (_format_date(p["published_at"]), p["program"], p["video_type"]) if x)
+            detail = ", ".join(x for x in (
+                _format_date(p["published_at"]), p["program"] or programs.get(p["video_id"]), p["video_type"]
+            ) if x)
             mark = "" if p["reviewed"] else " [Sin revisar]"
             participations.append(
                 f"{p['title']}{f' ({detail})' if detail else ''}{mark} {_youtube_url(p['youtube_video_id'])}"
@@ -190,12 +265,12 @@ def _guests_table(db: Session, filters: dict) -> ExportTable:
         rows.append([
             "Revisado" if g["status"] == "reviewed" else "Sin revisar",
             g["full_name"],
-            ", ".join(c["name"] for c in g["categories"]),
+            talent,
             "" if g["approx_age"] is None else str(g["approx_age"]),
             g["borough"]["name"] if g["borough"] else "",
             _last_participation_text(g),
             LEVEL_LABELS.get(g["recontact_level"], ""),
-            contacts.get(g["id"], []) if g["id"] is not None else [],
+            (contacts.get(g["id"], []) if g["id"] is not None else []) + proposed_contacts.get(key, []),
             participations,
         ])
     return ExportTable(
@@ -215,13 +290,15 @@ def _videos_table(db: Session, filters: dict) -> ExportTable:
     # "Sin salir hace" y "Falta" son filtros de invitados: la búsqueda de videos no los conoce.
     filters = {k: v for k, v in filters.items() if k not in ("not_seen_months", "missing")}
     videos = _fetch_all(search_videos, db, filters)
+    programs, hosts = _video_extras(db, [v["id"] for v in videos])
     rows: list[list[Cell]] = []
     for v in videos:
         rows.append([
             v["title"],
             _format_date(v["published_at"]),
             _format_duration(v["duration_seconds"]),
-            v["program"] or "",
+            v["program"] or programs.get(v["id"], ""),
+            hosts.get(v["id"], []),
             v["video_type"] or "",
             v["event_borough"] or "",
             _youtube_url(v["youtube_video_id"]),
@@ -229,11 +306,11 @@ def _videos_table(db: Session, filters: dict) -> ExportTable:
         ])
     return ExportTable(
         title="X Live Medios — Videos",
-        headers=["Título", "Fecha", "Duración", "Programa", "Tipo de video", "Alcaldía del evento", "Enlace", "Invitados"],
+        headers=["Título", "Fecha", "Duración", "Programa", "Conductores", "Tipo de video", "Alcaldía del evento", "Enlace", "Invitados"],
         rows=rows,
         summary=_summary(db, filters, len(rows)),
         notes=[UNREVIEWED_NOTE],
-        widths=[0.2, 0.07, 0.07, 0.1, 0.08, 0.09, 0.18, 0.21],
+        widths=[0.18, 0.07, 0.06, 0.1, 0.1, 0.07, 0.08, 0.15, 0.19],
     )
 
 
@@ -247,12 +324,14 @@ def _hosts_table(db: Session, host_id: int | None, filters: dict) -> ExportTable
     used = {k: filters.get(k) for k in ("scope", "program_ids", "published_from", "published_to")}
     used["scope"] = used["scope"] or "reviewed"
     videos = _fetch_all(search_by_host, db, {**used, "host_id": host.id})
+    programs, hosts = _video_extras(db, [v["id"] for v in videos])
     rows: list[list[Cell]] = [
         [
             "Revisado" if v["host_reviewed"] else "Video no revisado (conductor propuesto)",
             v["title"],
             _format_date(v["published_at"]),
-            v["program"] or "",
+            v["program"] or programs.get(v["id"], ""),
+            hosts.get(v["id"], []),
             [g["full_name"] + ("" if g["reviewed"] else " (sin revisar)") for g in v["guests"]],
             _youtube_url(v["youtube_video_id"]),
         ]
@@ -260,11 +339,11 @@ def _hosts_table(db: Session, host_id: int | None, filters: dict) -> ExportTable
     ]
     return ExportTable(
         title=f"X Live Medios — Videos de {host.name}",
-        headers=["Estado", "Título", "Fecha", "Programa", "Invitados", "Enlace"],
+        headers=["Estado", "Título", "Fecha", "Programa", "Conductores", "Invitados", "Enlace"],
         rows=rows,
         summary=[f"Conductor: {host.name}", *_summary(db, used, len(rows))],
         notes=[UNREVIEWED_NOTE],
-        widths=[0.11, 0.26, 0.08, 0.13, 0.23, 0.19],
+        widths=[0.1, 0.22, 0.07, 0.12, 0.13, 0.19, 0.17],
     )
 
 

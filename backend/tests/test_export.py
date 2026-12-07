@@ -105,12 +105,12 @@ def test_videos_csv(api_engine):
 
     table = _rows(content)
     assert rows == 2
-    assert table[0] == ["Título", "Fecha", "Duración", "Programa", "Tipo de video", "Alcaldía del evento", "Enlace", "Invitados"]
+    assert table[0] == ["Título", "Fecha", "Duración", "Programa", "Conductores", "Tipo de video", "Alcaldía del evento", "Enlace", "Invitados"]
     by_title = {r[0]: r for r in table[1:]}
     assert by_title["Entrevista con Ana"][1:4] == ["05/05/2024", "1:02:05", "Programa Uno"]
-    assert by_title["Entrevista con Ana"][6] == "https://www.youtube.com/watch?v=yt1"
-    assert by_title["Entrevista con Ana"][7] == "Ana Gómez"
-    assert by_title["Otro video"][7] == "Carlos Díaz (sin revisar)"
+    assert by_title["Entrevista con Ana"][7] == "https://www.youtube.com/watch?v=yt1"
+    assert by_title["Entrevista con Ana"][8] == "Ana Gómez"
+    assert by_title["Otro video"][8] == "Carlos Díaz (sin revisar)"
 
 
 def test_filters_apply_to_the_export(api_engine):

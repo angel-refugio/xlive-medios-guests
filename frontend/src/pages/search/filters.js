@@ -85,7 +85,6 @@ export function toExportFilters(filters) {
     return {
       scope: filters.scope,
       host_id: filters.host_id,
-      program_ids: filters.program_ids,
       published_from: filters.published_from || null,
       published_to: filters.published_to || null,
     };

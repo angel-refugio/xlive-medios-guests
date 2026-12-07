@@ -24,6 +24,7 @@ describe("Búsqueda por conductor", () => {
     URL.revokeObjectURL = () => {};
     renderApp("/search?view=hosts&scope=both");
     await screen.findByRole("option", { name: "DJ Rayas" });
+    expect(screen.queryByLabelText("Programa")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Exportar" })).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Conductor"), "7");
     expect(await screen.findByText("Video no revisado · conductor propuesto")).toBeInTheDocument();

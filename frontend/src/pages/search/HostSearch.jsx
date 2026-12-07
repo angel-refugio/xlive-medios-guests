@@ -4,12 +4,11 @@ import Pager from "../../components/Pager.jsx";
 import VideoResultCard from "./VideoResultCard.jsx";
 
 // Vista "Por conductor": videos donde aparece un conductor, con su programa e invitados.
-export default function HostSearch({ filters, onChange, programs }) {
+export default function HostSearch({ filters, onChange }) {
   const [hosts, setHosts] = useState(null);
   const [hostsError, setHostsError] = useState("");
   const [state, setState] = useState({ data: null, error: "" });
-  const { host_id: hostId, scope, program_ids: programIds, published_from: from, published_to: to, page } = filters;
-  const programKey = programIds.join(",");
+  const { host_id: hostId, scope, published_from: from, published_to: to, page } = filters;
 
   useEffect(() => {
     let cancelled = false;
@@ -33,7 +32,6 @@ export default function HostSearch({ filters, onChange, programs }) {
       .get("/search/by-host", {
         host_id: hostId,
         scope,
-        program_ids: programKey ? programKey.split(",") : [],
         published_from: from,
         published_to: to,
         page,
@@ -46,7 +44,7 @@ export default function HostSearch({ filters, onChange, programs }) {
     return () => {
       cancelled = true;
     };
-  }, [hostId, scope, programKey, from, to, page]);
+  }, [hostId, scope, from, to, page]);
 
   const { data, error } = state;
   return (
@@ -64,17 +62,6 @@ export default function HostSearch({ filters, onChange, programs }) {
           </select>
         </label>
         <label>
-          Programa
-          <select value={programIds[0] ?? ""} onChange={(e) => onChange({ program_ids: e.target.value })}>
-            <option value="">Cualquiera</option>
-            {programs.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
           Desde
           <input type="date" value={from} onChange={(e) => onChange({ published_from: e.target.value })} />
         </label>
@@ -84,12 +71,6 @@ export default function HostSearch({ filters, onChange, programs }) {
         </label>
       </div>
       <p className="muted scope-note">La lista incluye a los conductores de videos ya revisados.</p>
-      {scope !== "reviewed" && programIds.length > 0 && (
-        <p className="muted" role="note">
-          Los videos sin revisar todavía no tienen programa asignado y quedan fuera al filtrar por programa.
-        </p>
-      )}
-
       <div className="search-results" aria-live="polite">
         {(hostsError || error) && (
           <p role="alert" className="error">

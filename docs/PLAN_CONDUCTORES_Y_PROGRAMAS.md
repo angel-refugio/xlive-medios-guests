@@ -54,7 +54,7 @@ Cada etapa se entrega con sus pruebas y se puede usar por separado.
 
 ### 3. Vista "Por conductor" en Buscar
 - Lista de conductores de videos revisados; alcance revisados (por defecto), no revisados, ambos.
-- Filtros de programa y fechas. Resultados con título, fecha, programa e invitados. Exportación a CSV y PDF con la
+- Filtro de fechas (el de programa se quitó el 2026-12-07 a petición del usuario). Resultados con título, fecha, programa e invitados. Exportación a CSV y PDF con la
   contraseña del admin (agregada el 2026-12-07).
 - Etiqueta "Video no revisado · conductor propuesto". Las copias 📱 no aparecen.
 - Revisado = una persona guardó el conductor en el video. No revisado = propuesta pendiente de la

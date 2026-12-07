@@ -1,6 +1,6 @@
 # Plan: búsqueda por conductor, unificación de nombres y programas
 
-**Estado:** aprobado por el usuario el 2026-12-07; etapas 1 y 2 terminadas; sigue la 3.
+**Estado:** aprobado por el usuario el 2026-12-07; etapas 1 a 3 terminadas; la 4 espera la hoja del Ing.
 Se hace dentro de la Fase 7 como cambio pedido en la revisión con el Ing.
 
 ## Qué se pidió
@@ -54,7 +54,8 @@ Cada etapa se entrega con sus pruebas y se puede usar por separado.
 
 ### 3. Vista "Por conductor" en Buscar
 - Lista de conductores de videos revisados; alcance revisados (por defecto), no revisados, ambos.
-- Filtros de programa y fechas. Resultados con título, fecha, programa e invitados.
+- Filtros de programa y fechas. Resultados con título, fecha, programa e invitados. Exportación a CSV y PDF con la
+  contraseña del admin (agregada el 2026-12-07).
 - Etiqueta "Video no revisado · conductor propuesto". Las copias 📱 no aparecen.
 - Revisado = una persona guardó el conductor en el video. No revisado = propuesta pendiente de la
   ingesta (los nombres "dudosos" no cuentan).

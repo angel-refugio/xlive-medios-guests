@@ -77,6 +77,24 @@ class SearchVideoOut(BaseModel):
     guests: list[SearchVideoGuest]
 
 
+class SearchHostOption(BaseModel):
+    id: int
+    name: str
+    reviewed_videos: int
+
+
+class SearchHostVideo(SearchVideoOut):
+    # False = el conductor lo propone la ingesta y nadie ha revisado el video.
+    host_reviewed: bool
+
+
+class SearchHostPage(BaseModel):
+    items: list[SearchHostVideo]
+    total: int
+    page: int
+    page_size: int
+
+
 class SearchVideoPage(BaseModel):
     items: list[SearchVideoOut]
     total: int

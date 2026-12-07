@@ -243,10 +243,14 @@ def search_guests(
     total = db.execute(select(func.count()).select_from(keys)).scalar_one()
     page_rows = db.execute(
         select(keys.c.sort_key, keys.c.guest_id)
-        .order_by(keys.c.sort_key, keys.c.guest_id)
+        # Primero los invitados revisados (registrados) y después los propuestos; cada grupo por nombre.
+        .order_by(keys.c.guest_id.is_(None), keys.c.sort_key, keys.c.guest_id)
         .limit(page_size).offset((page - 1) * page_size)
     ).all()
-    return _build_results(db, page_rows, scope, video_conds, not_copy, today), total
+    results = _build_results(db, page_rows, scope, video_conds, not_copy, today)
+    for result in results:  # orden estable: las revisadas primero, sin cambiar el orden por fecha
+        result["participations"].sort(key=lambda p: not p["reviewed"])
+    return results, total
 
 
 def _last_participation(not_copy):

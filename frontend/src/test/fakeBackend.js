@@ -159,6 +159,13 @@ export function createFakeBackend({
       return fakeResponse(200, pageOf(db.searchGuests, params));
     }
 
+    if (pathname === "/search/hosts" && method === "GET") {
+      return fakeResponse(200, [{ id: 7, name: "DJ Rayas", reviewed_videos: 1 }]);
+    }
+    if (pathname === "/search/by-host" && method === "GET") {
+      return fakeResponse(200, pageOf(db.searchVideos, params));
+    }
+
     if (pathname === "/search/videos" && method === "GET") {
       return fakeResponse(200, pageOf(db.searchVideos, params));
     }

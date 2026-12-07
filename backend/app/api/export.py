@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/export", tags=["export"])
 
-_FILE_NAMES = {"guests": "invitados", "videos": "videos"}
+_FILE_NAMES = {"guests": "invitados", "videos": "videos", "hosts": "conductor"}
 
 
 @router.post("/search")

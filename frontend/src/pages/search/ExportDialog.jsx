@@ -67,8 +67,9 @@ export default function ExportDialog({ view, filters, onClose }) {
       >
         <h2 id="export-title">Exportar resultados</h2>
         <p className="muted">
-          {view === "videos" ? "Se exportan los videos" : "Se exportan los invitados"} de la búsqueda actual, con
-          sus filtros. El archivo incluye datos de contacto: compártelo con cuidado.
+          {view === "guests"
+            ? "Se exportan los invitados de la búsqueda actual, con sus filtros. El archivo incluye datos de contacto: compártelo con cuidado."
+            : "Se exportan los videos de la búsqueda actual, con sus filtros."}
         </p>
 
         <fieldset className="filter-group">

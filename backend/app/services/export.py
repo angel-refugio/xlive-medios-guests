@@ -16,10 +16,11 @@ from datetime import date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.catalogs import ContactType, GuestCategory, Program
+from app.models.catalogs import ContactType, GuestCategory, Host, Program
 from app.models.contact import Contact
 from app.services.recontact import LEVEL_LABELS, months_text
 from app.services.search import MAX_PAGE_SIZE, search_guests
+from app.services.search_hosts import search_by_host
 from app.services.search_videos import search_videos
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,7 @@ EXPORT_MAX_ROWS = 5000
 # En el PDF una fila no puede ser más alta que la página: las listas largas se recortan (el CSV va completo).
 PDF_MAX_ITEMS = 8
 FORMATS = ("csv", "pdf")
-VIEWS = ("guests", "videos")
+VIEWS = ("guests", "videos", "hosts")
 
 MISSING_LABELS = {"category": "talento", "age": "edad", "borough": "alcaldía", "contact": "contacto"}
 SCOPE_LABELS = {"reviewed": "Revisados", "unreviewed": "Sin revisar", "both": "Revisados y sin revisar"}
@@ -158,6 +159,10 @@ def build_table(db: Session, view: str, filters: dict) -> ExportTable:
         msg = f"Vista desconocida: {view!r} (usa {', '.join(VIEWS)})"
         logger.warning("[app.services.export.build_table] %s", msg)
         raise ExportError(msg)
+    filters = dict(filters)
+    host_id = filters.pop("host_id", None)
+    if view == "hosts":
+        return _hosts_table(db, host_id, filters)
     if view == "guests":
         return _guests_table(db, filters)
     return _videos_table(db, filters)
@@ -229,6 +234,37 @@ def _videos_table(db: Session, filters: dict) -> ExportTable:
         summary=_summary(db, filters, len(rows)),
         notes=[UNREVIEWED_NOTE],
         widths=[0.2, 0.07, 0.07, 0.1, 0.08, 0.09, 0.18, 0.21],
+    )
+
+
+def _hosts_table(db: Session, host_id: int | None, filters: dict) -> ExportTable:
+    host = db.get(Host, host_id) if host_id is not None else None
+    if host is None:
+        msg = "Elige un conductor para exportar"
+        logger.warning("[app.services.export._hosts_table] %s (host_id=%s)", msg, host_id)
+        raise ExportError(msg)
+    # La vista por conductor solo tiene estos filtros.
+    used = {k: filters.get(k) for k in ("scope", "program_ids", "published_from", "published_to")}
+    used["scope"] = used["scope"] or "reviewed"
+    videos = _fetch_all(search_by_host, db, {**used, "host_id": host.id})
+    rows: list[list[Cell]] = [
+        [
+            "Revisado" if v["host_reviewed"] else "Video no revisado (conductor propuesto)",
+            v["title"],
+            _format_date(v["published_at"]),
+            v["program"] or "",
+            [g["full_name"] + ("" if g["reviewed"] else " (sin revisar)") for g in v["guests"]],
+            _youtube_url(v["youtube_video_id"]),
+        ]
+        for v in videos
+    ]
+    return ExportTable(
+        title=f"X Live Medios — Videos de {host.name}",
+        headers=["Estado", "Título", "Fecha", "Programa", "Invitados", "Enlace"],
+        rows=rows,
+        summary=[f"Conductor: {host.name}", *_summary(db, used, len(rows))],
+        notes=[UNREVIEWED_NOTE],
+        widths=[0.11, 0.26, 0.08, 0.13, 0.23, 0.19],
     )
 
 

@@ -20,10 +20,12 @@ class ExportFilters(BaseModel):
     not_seen_months: int | None = Field(default=None, ge=1, le=600)
     # Fichas por completar (solo vista por invitado): les falta al menos uno de estos datos.
     missing: list[Literal["category", "age", "borough", "contact"]] | None = None
+    # Solo vista por conductor (obligatorio en ella).
+    host_id: int | None = None
 
 
 class ExportRequest(BaseModel):
-    view: Literal["guests", "videos"]
+    view: Literal["guests", "videos", "hosts"]
     format: Literal["csv", "pdf"]
     # Contraseña del administrador con la sesión iniciada; se pide en cada exportación.
     password: str = Field(min_length=1, max_length=200, repr=False)

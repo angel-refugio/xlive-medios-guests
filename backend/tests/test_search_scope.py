@@ -126,10 +126,10 @@ def test_both_mixes_registered_and_candidates_sorted_without_repeating(session):
     items, total = search_guests(session, scope="both")
     assert total == 4
     assert [(i["full_name"], i["status"]) for i in items] == [
-        ("Ana", "unreviewed"), ("Beto", "reviewed"), ("Carlos", "unreviewed"), ("Dani", "reviewed"),
+        ("Beto", "reviewed"), ("Dani", "reviewed"), ("Ana", "unreviewed"), ("Carlos", "unreviewed"),
     ]
     # el mismo video no se repite como "sin revisar"
-    assert [p["reviewed"] for p in items[1]["participations"]] == [True]
+    assert [p["reviewed"] for p in items[0]["participations"]] == [True]
 
 
 def test_same_candidate_twice_in_a_video_counts_once(session):
@@ -170,7 +170,7 @@ def test_filters_without_data_for_candidates_exclude_them(session):
     def names(**kwargs):
         return _names(search_guests(session, scope="both", **kwargs))
 
-    assert names() == ["Candidata", "Registrada Con Todo"]
+    assert names() == ["Registrada Con Todo", "Candidata"]
     assert names(category_ids=[singer.id]) == ["Registrada Con Todo"]
     assert names(age_min=20) == ["Registrada Con Todo"]
     assert names(has_contacts=True) == ["Registrada Con Todo"]
@@ -231,8 +231,8 @@ def test_pagination_over_registered_and_candidates(session):
     page1, total = search_guests(session, scope="both", page=1, page_size=4)
     page3, _ = search_guests(session, scope="both", page=3, page_size=4)
     assert total == 10
-    assert [i["full_name"] for i in page1] == [f"Invitado {n}" for n in range(4)]
-    assert [i["full_name"] for i in page3] == ["Invitado 8", "Invitado 9"]
+    assert [i["full_name"] for i in page1] == [f"Invitado {n}" for n in (0, 2, 4, 6)]
+    assert [i["full_name"] for i in page3] == ["Invitado 7", "Invitado 9"]
 
 
 def test_text_matches_the_description_of_the_video_of_a_candidate(session):

@@ -7,6 +7,7 @@ import BulkBar from "./BulkBar.jsx";
 import GuestResultCard from "./GuestResultCard.jsx";
 import VideoResultCard from "./VideoResultCard.jsx";
 import SearchFilters from "./SearchFilters.jsx";
+import HostSearch from "./HostSearch.jsx";
 import ExportDialog from "./ExportDialog.jsx";
 import { SCOPES, VIEWS, activeFilterCount, readFilters, toExportFilters, withChanges } from "./filters.js";
 
@@ -34,7 +35,8 @@ export default function Search() {
   const query = params.toString();
   useEffect(() => {
     let cancelled = false;
-    const { view, ...allFilters } = readFilters(new URLSearchParams(query));
+    const { view, host_id: _hostId, ...allFilters } = readFilters(new URLSearchParams(query));
+    if (view === "hosts") return undefined; // esa vista hace su propia consulta
     // "Sin salir hace" y "Datos que faltan" solo los entiende la búsqueda por invitado.
     const { not_seen_months: _notSeen, missing: _missing, ...videoFilters } = allFilters;
     const apiFilters = view === "guests" ? allFilters : videoFilters;
@@ -111,17 +113,21 @@ export default function Search() {
       <div className="page-head">
         <h1>Buscar</h1>
         <div className="page-actions">
-          <button type="button" onClick={() => setExporting(true)}>
-            Exportar
-          </button>
-          <button
-            type="button"
-            className="search-filters-toggle only-mobile"
-            aria-expanded={filtersOpen}
-            onClick={() => setFiltersOpen(true)}
-          >
-            {activeCount > 0 ? `Filtros (${activeCount})` : "Filtros"}
-          </button>
+          {(filters.view !== "hosts" || filters.host_id !== "") && (
+            <button type="button" onClick={() => setExporting(true)}>
+              Exportar
+            </button>
+          )}
+          {filters.view !== "hosts" && (
+              <button
+                type="button"
+                className="search-filters-toggle only-mobile"
+                aria-expanded={filtersOpen}
+                onClick={() => setFiltersOpen(true)}
+              >
+                {activeCount > 0 ? `Filtros (${activeCount})` : "Filtros"}
+              </button>
+          )}
         </div>
       </div>
       {exporting && (
@@ -153,12 +159,15 @@ export default function Search() {
           </button>
         ))}
       </div>
-      {filters.scope !== "reviewed" && (
+      {filters.scope !== "reviewed" && filters.view !== "hosts" && (
         <p className="muted scope-note">
           Los invitados sin revisar son propuestas de la IA que todavía no confirma una persona.
         </p>
       )}
 
+      {filters.view === "hosts" ? (
+        <HostSearch filters={filters} onChange={change} programs={catalogs.programs.items} />
+      ) : (
       <div className="search-layout">
         <SearchFilters
           filters={filters}
@@ -236,6 +245,7 @@ export default function Search() {
           )}
         </div>
       </div>
+      )}
     </section>
   );
 }

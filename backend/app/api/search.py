@@ -8,8 +8,9 @@ from sqlalchemy.orm import Session
 from app.api.deps import require_admin
 from app.db.session import get_db
 from app.schemas.guests import MAX_AGE
-from app.schemas.search import SearchGuestPage, SearchVideoPage
+from app.schemas.search import SearchGuestPage, SearchHostOption, SearchHostPage, SearchVideoPage
 from app.services import search as service
+from app.services import search_hosts as hosts_service
 from app.services import search_videos as videos_service
 
 router = APIRouter(prefix="/search", tags=["search"], dependencies=[Depends(require_admin)])
@@ -52,6 +53,32 @@ def search_guests(
     except service.SearchInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     return SearchGuestPage(items=items, total=total, page=page, page_size=page_size)
+
+
+@router.get("/hosts", response_model=list[SearchHostOption])
+def list_hosts(db: Session = Depends(get_db)):
+    return hosts_service.list_hosts(db)
+
+
+@router.get("/by-host", response_model=SearchHostPage)
+def search_by_host(
+    host_id: int,
+    scope: Literal["reviewed", "unreviewed", "both"] = "reviewed",
+    program_ids: list[int] | None = Query(None),
+    published_from: date | None = None,
+    published_to: date | None = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(service.DEFAULT_PAGE_SIZE, ge=1, le=service.MAX_PAGE_SIZE),
+    db: Session = Depends(get_db),
+):
+    try:
+        items, total = hosts_service.search_by_host(
+            db, host_id=host_id, scope=scope, program_ids=program_ids,
+            published_from=published_from, published_to=published_to, page=page, page_size=page_size,
+        )
+    except service.SearchInputError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return SearchHostPage(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/videos", response_model=SearchVideoPage)

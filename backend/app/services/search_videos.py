@@ -88,7 +88,11 @@ def search_videos(
     total = db.execute(select(func.count(Video.id)).where(*filters)).scalar_one()
     videos = list(db.execute(
         select(Video).where(*filters)
-        .order_by(Video.published_at.is_(None), Video.published_at.desc(), Video.id.desc())
+        # Primero los videos revisados (con participaciones confirmadas), después el resto.
+        .order_by(
+            exists().where(Participation.video_id == Video.id).desc(),
+            Video.published_at.is_(None), Video.published_at.desc(), Video.id.desc(),
+        )
         .limit(page_size).offset((page - 1) * page_size)
     ).scalars())
     return _build_results(db, videos, scope), total

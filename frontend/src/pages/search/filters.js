@@ -9,6 +9,7 @@ export const SCOPES = [
 export const VIEWS = [
   { value: "guests", label: "Por invitado", noun: "invitados", endpoint: "/search/guests" },
   { value: "videos", label: "Por video", noun: "videos", endpoint: "/search/videos" },
+  { value: "hosts", label: "Por conductor", noun: "videos", endpoint: "/search/by-host" },
 ];
 
 // "Sin salir hace": invitados que llevan este tiempo o más sin una participación revisada (solo por invitado).
@@ -46,7 +47,8 @@ export function readFilters(params) {
   const hasContacts = params.get("has_contacts");
   const notSeen = params.get("not_seen_months");
   return {
-    view: params.get("view") === "videos" ? "videos" : "guests",
+    view: VIEWS.some((v) => v.value === params.get("view")) ? params.get("view") : "guests",
+    host_id: numbers(params.getAll("host_id"))[0] ?? "",
     scope: SCOPES.some((s) => s.value === scope) ? scope : "reviewed",
     q: params.get("q") || "",
     category_ids: numbers(params.getAll("category_ids")),
@@ -79,6 +81,15 @@ export function activeFilterCount(filters) {
 
 // Filtros tal como los espera POST /export/search (los mismos de la búsqueda, con tipos reales).
 export function toExportFilters(filters) {
+  if (filters.view === "hosts") {
+    return {
+      scope: filters.scope,
+      host_id: filters.host_id,
+      program_ids: filters.program_ids,
+      published_from: filters.published_from || null,
+      published_to: filters.published_to || null,
+    };
+  }
   return {
     scope: filters.scope,
     q: filters.q || null,

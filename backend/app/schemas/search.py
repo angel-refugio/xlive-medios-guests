@@ -21,6 +21,8 @@ class SearchParticipation(BaseModel):
     title: str
     published_at: datetime | None
     program: str | None
+    # Solo si el video no tiene programa confirmado.
+    proposed_program: str | None = None
     video_type: str | None
     event_borough: str | None
     # False = la propone la IA y nadie la ha revisado.
@@ -72,6 +74,7 @@ class SearchVideoOut(BaseModel):
     published_at: datetime | None
     duration_seconds: int | None
     program: str | None
+    proposed_program: str | None = None
     video_type: str | None
     event_borough: str | None
     guests: list[SearchVideoGuest]

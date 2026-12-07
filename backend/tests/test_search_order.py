@@ -2,8 +2,9 @@
 en el abecedario."""
 from datetime import datetime, timezone
 
+from app.models.catalogs import Program
 from app.models.guest import Guest
-from app.models.ingestion import StagingGuestCandidate
+from app.models.ingestion import StagingGuestCandidate, StagingVideoSuggestion
 from app.models.participation import Participation
 from app.models.video import Video
 from app.services.search import search_guests
@@ -46,3 +47,21 @@ def test_invitados_y_participaciones_revisadas_primero(session):
     items, _ = search_guests(session, scope="both")
     assert [g["full_name"] for g in items] == ["Zoe", "Ana"]
     assert [p["reviewed"] for p in items[0]["participations"]] == [True, False]
+
+
+def test_el_programa_propuesto_solo_sale_si_no_hay_confirmado(session):
+    _seed(session)
+    nuevo = session.query(Video).filter_by(youtube_video_id="propuesto").one()
+    session.add(StagingVideoSuggestion(video_id=nuevo.id, new_program_name="Estrellas"))
+    session.commit()
+
+    def video_item():
+        return search_videos(session, scope="unreviewed")[0][0]
+
+    assert (video_item()["program"], video_item()["proposed_program"]) == (None, "Estrellas")
+    ana = next(g for g in search_guests(session, scope="unreviewed")[0] if g["full_name"] == "Ana")
+    assert ana["participations"][0]["proposed_program"] == "Estrellas"
+
+    nuevo.program = Program(name="Con Las Estrellas")
+    session.commit()
+    assert (video_item()["program"], video_item()["proposed_program"]) == ("Con Las Estrellas", None)

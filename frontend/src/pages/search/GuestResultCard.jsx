@@ -20,7 +20,7 @@ function contactsLine(guest) {
 }
 
 function Participation({ item }) {
-  const details = [item.program, item.video_type, item.event_borough].filter(Boolean);
+  const details = [item.program || (item.proposed_program && `${item.proposed_program} (propuesto)`), item.video_type, item.event_borough].filter(Boolean);
   return (
     <li className={item.reviewed ? "" : "unreviewed"}>
       <div>

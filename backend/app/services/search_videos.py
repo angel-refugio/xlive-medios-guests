@@ -25,7 +25,7 @@ from app.models.video import Video
 from app.services.catalogs import normalize_name
 from app.services.search import (
     DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SCOPES, SearchInputError, _not_copy_clause, _video_text_has,
-    _video_conditions,
+    _video_conditions, proposed_programs,
 )
 
 logger = logging.getLogger(__name__)
@@ -207,6 +207,7 @@ def _build_results(db: Session, videos: list[Video], scope: str) -> list[dict]:
             if item["id"] is not None:
                 item["contact_count"] = contact_counts.get(item["id"], 0)
 
+    proposed = proposed_programs(db, ids)
     return [
         {
             "id": v.id,
@@ -215,6 +216,7 @@ def _build_results(db: Session, videos: list[Video], scope: str) -> list[dict]:
             "published_at": v.published_at,
             "duration_seconds": v.duration_seconds,
             "program": v.program.name if v.program else None,
+            "proposed_program": None if v.program else proposed.get(v.id),
             "video_type": v.video_type.name if v.video_type else None,
             "event_borough": v.event_borough.name if v.event_borough else None,
             "guests": guests_by_video[v.id],

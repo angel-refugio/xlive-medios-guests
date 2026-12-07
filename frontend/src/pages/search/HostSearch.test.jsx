@@ -11,6 +11,7 @@ const video = {
   published_at: "2025-02-01T00:00:00Z",
   duration_seconds: 100,
   program: null,
+  proposed_program: "Estrellas",
   video_type: null,
   event_borough: null,
   guests: [],
@@ -29,6 +30,7 @@ describe("Búsqueda por conductor", () => {
     await userEvent.selectOptions(screen.getByLabelText("Conductor"), "7");
     expect(await screen.findByText("Video no revisado · conductor propuesto")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: video.title })).toBeInTheDocument();
+    expect(screen.getByText(/Estrellas \(propuesto\)/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Exportar" }));
     const dialog = screen.getByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("Contraseña del administrador"), "mala");

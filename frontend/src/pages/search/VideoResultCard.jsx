@@ -39,7 +39,7 @@ export default function VideoResultCard({ video }) {
   const details = [
     formatDate(video.published_at),
     formatDuration(video.duration_seconds),
-    video.program,
+    video.program || (video.proposed_program && `${video.proposed_program} (propuesto)`),
     video.video_type,
     video.event_borough,
   ].filter(Boolean);

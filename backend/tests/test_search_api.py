@@ -62,7 +62,7 @@ def test_default_search_returns_reviewed_guests_with_the_expected_shape(api_clie
     assert ana["participations"] == [{
         "video_id": ana["participations"][0]["video_id"], "youtube_video_id": "v1",
         "title": "Entrevista con Ana", "published_at": "2024-05-05T00:00:00",
-        "program": "Programa Uno", "video_type": None, "event_borough": None, "reviewed": True,
+        "program": "Programa Uno", "proposed_program": None, "video_type": None, "event_borough": None, "reviewed": True,
     }]
     assert beto["contact_count"] == 0 and beto["participations"] == []
 

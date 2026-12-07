@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session
 from app.models.catalogs import ContactType, HostAlias
 from app.models.contact import Contact
 from app.models.guest import Guest, guest_category_links
-from app.models.ingestion import StagingGuestCandidate
+from app.models.ingestion import StagingGuestCandidate, StagingVideoSuggestion
 from app.models.participation import Participation
 from app.models.video import Video
 from app.services.catalogs import host_key, normalize_name
@@ -248,7 +248,10 @@ def search_guests(
         .limit(page_size).offset((page - 1) * page_size)
     ).all()
     results = _build_results(db, page_rows, scope, video_conds, not_copy, today)
+    proposed = proposed_programs(db, [p["video_id"] for r in results for p in r["participations"]])
     for result in results:  # orden estable: las revisadas primero, sin cambiar el orden por fecha
+        for item in result["participations"]:
+            item["proposed_program"] = None if item["program"] else proposed.get(item["video_id"])
         result["participations"].sort(key=lambda p: not p["reviewed"])
     return results, total
 
@@ -333,6 +336,25 @@ def _guest_filters(
             Contact.guest_id == Guest.id, live_contact, Contact.contact_type_id.in_(contact_type_ids)
         ))
     return filters
+
+
+def proposed_programs(db: Session, video_ids: list[int]) -> dict[int, str]:
+    """Programa que propone la ingesta para cada video con sugerencia pendiente (del catálogo o nuevo)."""
+    result: dict[int, str] = {}
+    ids = list(dict.fromkeys(video_ids))
+    for start in range(0, len(ids), 500):
+        for video_id, name, new_name in db.execute(
+            select(
+                StagingVideoSuggestion.video_id, StagingVideoSuggestion.program_name,
+                StagingVideoSuggestion.new_program_name,
+            ).where(
+                StagingVideoSuggestion.video_id.in_(ids[start:start + 500]),
+                StagingVideoSuggestion.status == "pending",
+            )
+        ):
+            if name or new_name:
+                result[video_id] = name or new_name
+    return result
 
 
 def _participation(video: Video, reviewed: bool) -> dict:

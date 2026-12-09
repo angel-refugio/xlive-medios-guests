@@ -65,3 +65,23 @@ def test_el_programa_propuesto_solo_sale_si_no_hay_confirmado(session):
     nuevo.program = Program(name="Con Las Estrellas")
     session.commit()
     assert (video_item()["program"], video_item()["proposed_program"]) == ("Con Las Estrellas", None)
+
+
+def test_el_filtro_de_programa_incluye_lo_propuesto_salvo_en_revisados(session):
+    _seed(session)
+    program = Program(name="Con Las Estrellas")
+    session.add(program)
+    nuevo = session.query(Video).filter_by(youtube_video_id="propuesto").one()
+    session.add(StagingVideoSuggestion(video_id=nuevo.id, program_name="con las estrellas"))
+    session.commit()
+
+    def titles(scope):
+        return [v["title"] for v in search_videos(session, scope=scope, program_ids=[program.id])[0]]
+
+    assert titles("reviewed") == []
+    assert titles("unreviewed") == ["propuesto"] == titles("both")
+    assert [g["full_name"] for g in search_guests(session, scope="both", program_ids=[program.id])[0]] == ["Zoe", "Ana"]
+
+    nuevo.program = Program(name="Otro")  # lo confirmado manda sobre la propuesta
+    session.commit()
+    assert titles("both") == []

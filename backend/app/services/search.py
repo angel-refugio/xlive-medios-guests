@@ -35,13 +35,13 @@ from datetime import date, datetime, time, timedelta, timezone
 from sqlalchemy import Integer, cast, exists, func, null, or_, select, union_all
 from sqlalchemy.orm import Session
 
-from app.models.catalogs import ContactType, HostAlias
+from app.models.catalogs import ContactType, HostAlias, Program
 from app.models.contact import Contact
 from app.models.guest import Guest, guest_category_links
 from app.models.ingestion import StagingGuestCandidate, StagingVideoSuggestion
 from app.models.participation import Participation
 from app.models.video import Video
-from app.services.catalogs import host_key, normalize_name
+from app.services.catalogs import host_key, normalize_name, program_key
 from app.services.host_names import host_index
 from app.services.recontact import describe, months_ago
 from app.services.staging_review import duplicate_copy_clause
@@ -65,11 +65,18 @@ def _video_conditions(
     video_id: int | None,
     published_from: date | None,
     published_to: date | None,
+    proposing_ids: list[int] | None = None,
 ) -> list:
-    """Condiciones sobre el video; una participación debe cumplirlas todas a la vez."""
+    """Condiciones sobre el video; una participación debe cumplirlas todas a la vez.
+
+    `proposing_ids`: videos que proponen alguno de los programas pedidos (ver `videos_proposing`);
+    cuentan solo si no tienen programa confirmado."""
     conditions = []
     if program_ids:
-        conditions.append(Video.program_id.in_(program_ids))
+        by_program = Video.program_id.in_(program_ids)
+        if proposing_ids:
+            by_program = or_(by_program, Video.program_id.is_(None) & Video.id.in_(proposing_ids))
+        conditions.append(by_program)
     if video_type_ids:
         conditions.append(Video.video_type_id.in_(video_type_ids))
     if event_borough_ids:
@@ -87,6 +94,23 @@ def _video_conditions(
             < datetime.combine(published_to + timedelta(days=1), time.min, tzinfo=timezone.utc)
         )
     return conditions
+
+
+def videos_proposing(db: Session, scope: str, program_ids: list[int] | None) -> list[int]:
+    """Videos cuya sugerencia pendiente propone alguno de esos programas. Con alcance "revisados" no
+    cuentan las propuestas. El nombre se compara como en la revisión (`program_key`)."""
+    if not program_ids or scope == "reviewed":
+        return []
+    keys = {program_key(n) for n in db.scalars(select(Program.name).where(Program.id.in_(program_ids)))}
+    return [
+        video_id
+        for video_id, name in db.execute(
+            select(StagingVideoSuggestion.video_id, StagingVideoSuggestion.program_name).where(
+                StagingVideoSuggestion.status == "pending", StagingVideoSuggestion.program_name.is_not(None)
+            )
+        )
+        if program_key(name) in keys
+    ]
 
 
 def _video_text_has(db: Session, text: str):
@@ -193,7 +217,8 @@ def search_guests(
     page = max(page, 1)
     page_size = min(max(page_size, 1), MAX_PAGE_SIZE)
     video_conds = _video_conditions(
-        program_ids, video_type_ids, event_borough_ids, video_id, published_from, published_to
+        program_ids, video_type_ids, event_borough_ids, video_id, published_from, published_to,
+        videos_proposing(db, scope, program_ids),
     )
     text = (q or "").strip()
     key = normalize_name(text) if text else ""

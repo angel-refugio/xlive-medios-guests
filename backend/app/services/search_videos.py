@@ -26,6 +26,7 @@ from app.services.catalogs import normalize_name
 from app.services.search import (
     DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, SCOPES, SearchInputError, _not_copy_clause, _video_text_has,
     _video_conditions, proposed_programs,
+    videos_proposing,
 )
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,10 @@ def search_videos(
 
     filters = [
         _not_copy_clause(db),
-        *_video_conditions(program_ids, video_type_ids, event_borough_ids, None, published_from, published_to),
+        *_video_conditions(
+            program_ids, video_type_ids, event_borough_ids, None, published_from, published_to,
+            videos_proposing(db, scope, program_ids),
+        ),
         _slots_clause(_video_text_has(db, text) if text else None, scope, text, key, category_ids, has_contacts, contact_type_ids),
     ]
     if has_contacts is False:
